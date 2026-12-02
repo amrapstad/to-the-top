@@ -15,3 +15,5 @@ Retry: Names_MatchSceneFiles failed only because the scene files are manual Edit
 - Created `MainMenuModelTests.cs` with NUnit tests to verify the `MainMenuModel` functionality.
 (Local model failed twice; Claude Code took over this subtask.)
 - Fixed compile error (CS0246) in tests: qualified `System.ArgumentOutOfRangeException` rather than adding a `using System;`, matching the subtask spec.
+
+## Subtask 3: Add SceneLoader MonoBehaviour
