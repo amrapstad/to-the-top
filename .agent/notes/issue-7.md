@@ -17,3 +17,6 @@ Retry: Names_MatchSceneFiles failed only because the scene files are manual Edit
 - Fixed compile error (CS0246) in tests: qualified `System.ArgumentOutOfRangeException` rather than adding a `using System;`, matching the subtask spec.
 
 ## Subtask 3: Add SceneLoader MonoBehaviour
+
+## Subtask 4: Add MenuButton MonoBehaviour
+Added MenuButton.cs with required MonoBehaviour that uses _option to load the scene via MainMenuModel.Resolve.
