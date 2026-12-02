@@ -45,6 +45,8 @@ jobs:
         with:
           targetPlatform: WebGL
           buildName: to-the-top
+          # Unity 6.3 editor images only exist as image version 4 (the action defaults to 3).
+          containerRegistryImageVersion: '4'
 
       - name: Zip the build
         run: |
