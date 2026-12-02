@@ -1,8 +1,9 @@
 name: Build and deploy WebGL
 
-# Every merge to main: build the game for WebGL, publish it as release build-N,
-# then tell the VPS (game.amrap.tech) to fetch it. The VPS also checks at boot and daily,
-# so a missed notification is caught up later.
+# Every merge to main (= an approved merge request): build the game for WebGL, write patch
+# notes for everything merged since the last build, publish both as release build-N, then
+# tell the VPS (game.amrap.tech) to fetch it. The VPS also checks at boot and daily, so a
+# missed notification is caught up later. See README.md "Deployment workflow".
 on:
   push:
     branches: [main]
@@ -18,7 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
-      contents: write   # create the release
+      contents: write        # create the release
+      pull-requests: read    # read merged PRs for the patch notes
+      issues: read           # read the issues those PRs close
+      id-token: write        # Claude GitHub App token (patch notes step)
     steps:
       - name: Free disk space for the Unity image
         run: |
@@ -28,6 +32,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           lfs: true
+          fetch-depth: 0     # full history + tags: patch notes compare against the last build-* tag
 
       - name: Cache Unity Library (faster rebuilds)
         uses: actions/cache@v6
@@ -60,14 +65,59 @@ jobs:
           zip -qr "$GITHUB_WORKSPACE/webgl.zip" .
           ls -lh "$GITHUB_WORKSPACE/webgl.zip"
 
+      # --- Patch notes (after the build, so a failed build never spends Claude quota) -------
+      - name: Collect what changed since the last build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/patch-notes-input.sh "build-${{ github.run_number }}" > raw-notes.md
+
+      - name: Claude writes the patch notes
+        id: notes
+        continue-on-error: true   # never block a deploy on its notes; raw notes are the fallback
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: >-
+            --model sonnet
+            --max-turns 8
+            --allowedTools "Read,Write,Glob,Grep"
+          prompt: |
+            Write the patch notes for build-${{ github.run_number }} of the 2D Unity game "To the top".
+            Read raw-notes.md (everything merged since the previous build) and CLAUDE.md (what the
+            game is). Use only facts from those files; never invent features. Write patch-notes.md:
+
+            ## Highlights
+            1-3 sentences a player would care about. If nothing player-facing changed, say so plainly.
+            ## New features
+            One bullet per player-visible feature, in plain words (what you can now do in the game).
+            ## Improvements and fixes
+            Behaviour changes and bug fixes. Omit the section if empty.
+            ## Under the hood
+            Systems/classes added (from "C# files added"), notable refactors, pipeline or tooling
+            changes (workflows, scripts). Short bullets with the class or file name.
+            ## Software and packages
+            Unity packages added, updated or removed, with versions (from the manifest section).
+            Write "No package changes." if there are none.
+            ## Merged pull requests
+            One line each: "#N Title" with the PR link. Mark PRs from agent/ branches "(AI pipeline)".
+
+            Keep it under 500 words, no preamble, start directly with "## Highlights".
+
       - name: Publish release build-${{ github.run_number }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ -s patch-notes.md ] && grep -q '^## ' patch-notes.md; then
+            cp patch-notes.md release-notes.md
+          else
+            echo "::warning::Claude's patch notes were unavailable; publishing the raw change list instead."
+            cp raw-notes.md release-notes.md
+          fi
+          printf '\n---\nWebGL build of %s, live at https://game.amrap.tech\n' "${GITHUB_SHA::7}" >> release-notes.md
           gh release create "build-${{ github.run_number }}" webgl.zip \
             --target "$GITHUB_SHA" \
             --title "Build ${{ github.run_number }}" \
-            --notes "WebGL build of ${GITHUB_SHA::7}, deployed to https://game.amrap.tech" \
+            --notes-file release-notes.md \
             --latest
 
       - name: Notify the VPS
