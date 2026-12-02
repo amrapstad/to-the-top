@@ -8,3 +8,10 @@ Added SceneNames constants and corresponding tests in SceneNamesTests.cs. These 
 (Local model failed twice; Claude Code took over this subtask.)
 
 Retry: Names_MatchSceneFiles failed only because the scene files are manual Editor work. It now uses the SceneNames constants and calls Assert.Ignore while no scene exists yet (strict once any exists). Rejected: deleting the test or hardcoding names, since both lose the name-vs-file check.
+
+## Subtask 2: Add MenuOption and MainMenuModel
+- Created `MenuOption.cs` with the `MenuOption` enum.
+- Created `MainMenuModel.cs` with the `MainMenuModel` class containing the `Resolve` method.
+- Created `MainMenuModelTests.cs` with NUnit tests to verify the `MainMenuModel` functionality.
+(Local model failed twice; Claude Code took over this subtask.)
+- Fixed compile error (CS0246) in tests: qualified `System.ArgumentOutOfRangeException` rather than adding a `using System;`, matching the subtask spec.
