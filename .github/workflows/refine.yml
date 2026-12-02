@@ -12,9 +12,11 @@ concurrency:
 
 jobs:
   refine:
-    # Runs when `idea` is added, or when the repo owner comments "/refine" on an issue.
+    # Runs only for the repo owner: when they add `idea` (or open an issue from the Idea form,
+    # which adds it), or comment "/refine" on an issue. Others' issues never start a run.
     if: >-
-      (github.event_name == 'issues' && github.event.label.name == 'idea') ||
+      (github.event_name == 'issues' && github.event.label.name == 'idea' &&
+       github.event.sender.login == github.repository_owner) ||
       (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
        startsWith(github.event.comment.body, '/refine') &&
        github.event.comment.user.login == github.repository_owner)

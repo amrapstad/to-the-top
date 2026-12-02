@@ -10,7 +10,10 @@ concurrency:
 
 jobs:
   summarize:
-    if: startsWith(github.head_ref, 'agent/')
+    # Only the orchestrator's own branches in this repo, never a fork's PR.
+    if: >-
+      startsWith(github.head_ref, 'agent/') &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
