@@ -42,11 +42,16 @@ jobs:
           # Personal licence: GameCI activates with these for the build and returns the seat after.
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          # Lets GameCI's GitHub API calls use this repo's token (5000/h) instead of the
+          # shared runner IP's anonymous limit (60/h), which caused a 403.
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           targetPlatform: WebGL
           buildName: to-the-top
           # Unity 6.3 editor images only exist as image version 4 (the action defaults to 3).
           containerRegistryImageVersion: '4'
+          # Pinned so a new GameCI CLI release can't change the build overnight; bump on purpose.
+          cliVersion: 'v0.1.77'
 
       - name: Zip the build
         run: |
