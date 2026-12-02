@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Creates the pipeline labels. Run once from inside the repo: bash scripts/create-labels.sh
+set -euo pipefail
+gh label create idea           --color "c5def5" --description "Rough idea, Claude will write a spec" --force
+gh label create refining       --color "fbca04" --description "Claude is writing the spec" --force
+gh label create needs-approval --color "d93f0b" --description "Spec ready: your turn" --force
+gh label create approved       --color "0e8a16" --description "You approved the spec" --force
+gh label create planning       --color "fbca04" --description "Claude is planning subtasks" --force
+gh label create backlog        --color "5319e7" --description "Planned, waiting for the laptop" --force
+gh label create in-progress    --color "1d76db" --description "Local agent is implementing" --force
+gh label create in-review      --color "d93f0b" --description "PR ready: your turn" --force
+gh label create needs-human    --color "b60205" --description "Pipeline got stuck: your turn" --force

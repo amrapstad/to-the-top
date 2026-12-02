@@ -1,0 +1,6 @@
+{
+    "name": "Game.Unity",
+    "rootNamespace": "Game.Unity",
+    "references": ["Game.Core", "Game.Services"],
+    "autoReferenced": true
+}

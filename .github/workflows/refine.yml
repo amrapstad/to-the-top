@@ -1,0 +1,67 @@
+name: Refine idea into a spec
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+
+concurrency:
+  group: refine-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  refine:
+    # Runs when `idea` is added, or when the repo owner comments "/refine" on an issue.
+    if: >-
+      (github.event_name == 'issues' && github.event.label.name == 'idea') ||
+      (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+       startsWith(github.event.comment.body, '/refine') &&
+       github.event.comment.user.login == github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Mark as refining
+        run: gh issue edit "$ISSUE" --add-label refining --remove-label needs-approval
+
+      - name: Claude writes the spec
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: >-
+            --model sonnet
+            --max-turns 30
+            --allowedTools "Read,Glob,Grep,Write,Bash(gh issue view:*),Bash(gh issue comment:*)"
+          prompt: |
+            You refine game feature ideas for the Unity 2D project in this repository.
+            Read CLAUDE.md first. Then run: gh issue view ${{ github.event.issue.number }} --comments
+            The owner's latest comments override earlier text and earlier specs.
+
+            Look at the relevant code so the spec fits what exists. Then write spec.md:
+
+            <!-- refined-spec -->
+            ## Spec for #${{ github.event.issue.number }}
+            **User story:** As a player, I want ... so that ...
+            **Scope:** what is in, and explicitly what is out
+            **Acceptance criteria:** a numbered list, each one testable (EditMode test or a playtest step)
+            **Technical approach:** 3-8 bullets: systems/classes touched, data, Unity Gaming Services if any
+            **Manual Unity work:** scene/prefab/art steps a human must do in the Editor (or "none")
+            **Size:** S / M / L. If L, propose how to split into smaller issues.
+            **Open questions:** only what truly blocks; suggest a default answer for each
+
+            Keep it under 400 words. Post it with:
+            gh issue comment ${{ github.event.issue.number }} --body-file spec.md
+
+      - name: Ready for approval
+        run: gh issue edit "$ISSUE" --add-label needs-approval --remove-label refining --remove-label idea

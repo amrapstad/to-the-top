@@ -1,0 +1,85 @@
+name: Plan approved issue into subtasks
+
+on:
+  issues:
+    types: [labeled]
+
+concurrency:
+  group: plan-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.event.label.name == 'approved' && github.event.sender.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Mark as planning
+        run: gh issue edit "$ISSUE" --add-label planning --remove-label needs-approval
+
+      - name: Claude writes the plan
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: >-
+            --model sonnet
+            --max-turns 40
+            --allowedTools "Read,Glob,Grep,Write,Bash(gh issue view:*),Bash(gh issue comment:*)"
+          prompt: |
+            You are the architect. A smaller local model (about 3B active parameters, 32k context,
+            cannot run Unity) will implement your plan one subtask at a time, and Unity EditMode tests
+            check each subtask. Plan so that model succeeds.
+
+            Read CLAUDE.md. Run: gh issue view ${{ github.event.issue.number }} --comments
+            Use the LATEST comment containing "<!-- refined-spec -->" plus any later owner comments.
+            Read the code the change touches.
+
+            Rules for subtasks:
+            - 1 to 3 files each (plus tests), in dependency order. Prefer more, smaller subtasks.
+            - Spell out exact file paths, class names, method signatures and the data shapes.
+            - Logic goes in plain C# under Assets/Scripts/Core with an EditMode test in
+              Assets/Tests/EditMode. MonoBehaviours stay thin.
+            - Never ask it to edit .unity, .prefab, .asset or .meta files: list that under manual_steps.
+            - "acceptance" names the test(s) that must pass, or says "compiles" for wiring code.
+            - "guides" lists the files from .agent/unity-guides/ (see its README.md) the implementer
+              must read first for that subtask: at most 2, only ones that apply, [] for plain logic.
+            - Login, saves and leaderboards only through Unity Gaming Services packages, behind an
+              interface so the logic stays testable without a network.
+
+            Write plan.md containing exactly this, then post it with
+            gh issue comment ${{ github.event.issue.number }} --body-file plan.md
+
+            <!-- agent-plan -->
+            ## Plan for #${{ github.event.issue.number }}
+            (2-4 sentences in plain words for the owner)
+
+            ```json
+            {
+              "summary": "one paragraph on the overall design and why",
+              "subtasks": [
+                {
+                  "id": 1,
+                  "title": "short imperative title",
+                  "files": ["Assets/Scripts/Core/Example.cs", "Assets/Tests/EditMode/ExampleTests.cs"],
+                  "instructions": "precise steps, signatures, edge cases",
+                  "acceptance": "ExampleTests.Foo_DoesBar passes",
+                  "guides": [".agent/unity-guides/ugs-authentication.md"]
+                }
+              ],
+              "manual_steps": ["Editor work for the owner, or empty"]
+            }
+            ```
+
+      - name: Queue it
+        run: gh issue edit "$ISSUE" --add-label backlog --remove-label planning --remove-label approved

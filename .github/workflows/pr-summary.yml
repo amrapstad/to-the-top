@@ -1,0 +1,61 @@
+name: Summarize agent PR for review
+
+on:
+  pull_request:
+    types: [opened, reopened]
+
+concurrency:
+  group: summary-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  summarize:
+    if: startsWith(github.head_ref, 'agent/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 1
+
+      - name: Claude writes the review summary
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: >-
+            --model sonnet
+            --max-turns 30
+            --allowedTools "Read,Glob,Grep,Write,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr edit:*),Bash(gh issue view:*)"
+          prompt: |
+            You write the review summary the owner reads before merging PR #${{ github.event.pull_request.number }}.
+            Run: gh pr view ${{ github.event.pull_request.number }} and gh pr diff ${{ github.event.pull_request.number }}
+            The PR body says "Closes #N": read that issue with gh issue view N --comments
+            (spec = latest "<!-- refined-spec -->" comment, plan = latest "<!-- agent-plan -->" comment).
+            Read .agent/notes/issue-N.md for the implementer's reasoning.
+
+            Check the diff against the spec and plan yourself. Write body.md:
+
+            Closes #N
+
+            ## Overview
+            3-5 sentences: what the player gets now.
+            ## What changed
+            One bullet per subtask: files and what they do.
+            ## Decisions and why
+            The real design choices, the alternatives rejected, and the reason for each.
+            ## How to playtest in Unity
+            Numbered steps in the Editor, including any manual_steps from the plan.
+            ## Things to check
+            Spec criteria not met, risky code, missing tests, anything Claude had to take over.
+            Be direct; say "none found" if so.
+
+            Under 600 words. Then run: gh pr edit ${{ github.event.pull_request.number }} --body-file body.md
