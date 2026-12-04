@@ -20,3 +20,9 @@ Added `Game.Unity.MenuButton` (requires a `Button`). It adds its click listener 
 No packages were added.
 Manual steps for the owner: create the `MainMenu`, `Game` and `Leaderboard` scenes in the Editor, set up the Canvases, buttons and EventSystem, and add the scenes to Build Settings with MainMenu at index 0. Once the scenes exist, `SceneNamesTests.Names_MatchSceneFiles` stops being ignored.
 (The orchestrator wrongly marked this subtask failed: its no-changes check ignored `.agent/` files, the only file this subtask touches. These notes were tidied by hand.)
+
+## Subtask 6: Build the main menu scenes (builder, added by hand)
+(Builder subtask: done by Claude Code directly.)
+Added `MainMenuScenesBuilder` (Assets/Editor/SceneBuilders), run in Unity batch mode. It created MainMenu (title, Play and Leaderboard buttons with `MenuButton` options Play/Leaderboard), Game and Leaderboard (heading, "Coming soon" on Leaderboard, Back button wired to `SceneLoader.LoadMenu`), each with a camera, canvas and Input System EventSystem. Build Settings: MainMenu 0, Game 1, Leaderboard 2; SampleScene left in the project at index 3 rather than deleted.
+Unity also wrote `ProjectSettings/SceneTemplateSettings.json` when creating the scenes. With the scenes present, `SceneNamesTests.Names_MatchSceneFiles` now runs and passes (9/9 tests).
+Left for the owner: visual polish (layout, art, fonts) in the Editor; the builder skips existing scenes, so polish is never overwritten.
