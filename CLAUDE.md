@@ -12,12 +12,18 @@ Players log in with username + password, have their own cloud save, and share on
 - `Assets/Scripts/Unity/`     thin MonoBehaviours that wire Core to scenes. Assembly: `Game.Unity`
 - `Assets/Scripts/Services/`  Unity Gaming Services wrappers (auth, cloud save, leaderboard) behind interfaces
 - `Assets/Tests/EditMode/`    NUnit tests for Core. Assembly: `Game.Tests.EditMode`
-- `Assets/Scenes/`, `Assets/Prefabs/`, `Assets/Art/`  human-edited in the Editor only
+- `Assets/Editor/`            Editor-only tools, never in builds. Assembly: `Game.EditorTools`
+  (namespace `Game.EditorTools.*`). Scene builders live in `Assets/Editor/SceneBuilders/`.
+- `Assets/Scenes/`, `Assets/Prefabs/`, `Assets/Art/`  owned by the human; new scenes may come from a builder
 - `.agent/notes/`             implementation notes per issue (append, don't rewrite)
 
 ## Rules
 - New logic goes in Core with an EditMode test. Keep MonoBehaviours under ~50 lines.
-- Never hand-edit `.unity`, `.prefab`, `.asset` or `.meta` files. Describe Editor work as manual steps.
+- Never write `.unity`, `.prefab`, `.asset` or `.meta` files as text. Only Unity writes them.
+- New scenes come from **builder** scripts: `Assets/Editor/SceneBuilders/<Name>Builder.cs` with
+  `public static void Build()`, using `SceneBuilderKit` (it knows this project's Input System, font
+  and camera setup). The pipeline runs Build() in Unity batch mode. Builders only create scenes that
+  don't exist yet (`BuildSceneIfMissing`); never change existing scenes. Other Editor work is a manual step.
 - Login, saves and high scores use only Unity Gaming Services packages
   (`com.unity.services.authentication`, `com.unity.services.cloudsave`, `com.unity.services.leaderboards`).
   Never store or hash passwords yourself.
