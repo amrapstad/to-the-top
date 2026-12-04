@@ -39,7 +39,8 @@ jobs:
           prompt: |
             You are the architect. A smaller local model (about 3B active parameters, 32k context,
             cannot run Unity) will implement your plan one subtask at a time, and Unity EditMode tests
-            check each subtask. Plan so that model succeeds.
+            check each subtask. Plan so that model succeeds. Builder subtasks (below) go to Claude Code
+            instead of the local model.
 
             Read CLAUDE.md. Run: gh issue view ${{ github.event.issue.number }} --comments
             Use the LATEST comment containing "<!-- refined-spec -->" plus any later owner comments.
@@ -50,7 +51,17 @@ jobs:
             - Spell out exact file paths, class names, method signatures and the data shapes.
             - Logic goes in plain C# under Assets/Scripts/Core with an EditMode test in
               Assets/Tests/EditMode. MonoBehaviours stay thin.
-            - Never ask it to edit .unity, .prefab, .asset or .meta files: list that under manual_steps.
+            - Never ask any subtask to write .unity, .prefab, .asset or .meta files as text.
+            - NEW scenes (camera, Canvas, EventSystem, text, buttons, adding components, setting their
+              serialized fields, wiring button OnClick, Build Settings order) come from a BUILDER subtask:
+              "kind": "builder", one file Assets/Editor/SceneBuilders/<Name>Builder.cs (namespace
+              Game.EditorTools.SceneBuilders) with public static void Build() using
+              Game.EditorTools.SceneBuilding.SceneBuilderKit (read Assets/Editor/SceneBuilding/SceneBuilderKit.cs);
+              "build_method": "Game.EditorTools.SceneBuilders.<Name>Builder.Build";
+              "outputs": the scene paths it must create. Put it after the subtasks that add the
+              components it uses. Name the exact objects, texts, components, field values and clicks.
+              Builders only create scenes that don't exist yet. Changing existing scenes, prefabs,
+              art and visual polish stay under manual_steps.
             - "acceptance" names the test(s) that must pass, or says "compiles" for wiring code.
             - "guides" lists the files from .agent/unity-guides/ (see its README.md) the implementer
               must read first for that subtask: at most 2, only ones that apply, [] for plain logic.
@@ -75,6 +86,17 @@ jobs:
                   "instructions": "precise steps, signatures, edge cases",
                   "acceptance": "ExampleTests.Foo_DoesBar passes",
                   "guides": [".agent/unity-guides/ugs-authentication.md"]
+                },
+                {
+                  "id": 2,
+                  "kind": "builder",
+                  "title": "Build the Example scene",
+                  "files": ["Assets/Editor/SceneBuilders/ExampleBuilder.cs"],
+                  "build_method": "Game.EditorTools.SceneBuilders.ExampleBuilder.Build",
+                  "outputs": ["Assets/Scenes/Example.unity"],
+                  "instructions": "BuildSceneIfMissing(\"Assets/Scenes/Example.unity\", ...): camera, canvas, event system, ...",
+                  "acceptance": "the scene is created and the tests still pass",
+                  "guides": [".agent/unity-guides/ui-ugui.md"]
                 }
               ],
               "manual_steps": ["Editor work for the owner, or empty"]
