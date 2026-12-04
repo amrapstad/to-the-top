@@ -71,7 +71,10 @@ Assets/
   Scripts/Services/    Unity Gaming Services wrappers             (assembly Game.Services)
   Scripts/Unity/       thin MonoBehaviours wiring Core to scenes  (assembly Game.Unity)
   Tests/EditMode/      NUnit tests for Core                       (assembly Game.Tests.EditMode)
-  Scenes/ Prefabs/ Art/  edited by hand in the Unity Editor only
+  Editor/              Editor-only tools, never in builds         (assembly Game.EditorTools)
+    SceneBuilding/     SceneBuilderKit: helpers every scene builder uses
+    SceneBuilders/     builder scripts that create new scenes (see Builder subtasks)
+  Scenes/ Prefabs/ Art/  yours, edited in the Unity Editor; new scenes can come from a builder
 .agent/
   notes/               per-issue implementation notes written by the agents
   unity-guides/        Unity's official guidance the agents read (UGS, 2D physics, UI)
@@ -92,7 +95,7 @@ Files that live **outside** this repo, on the developer laptop:
 | `~/agent-kit/` | The pipeline kit: orchestrator, worker container, VPS deploy files |
 | `~/agent-work/to-the-top/` | The agent's own clone of this repo. **Never open it in the Unity Editor.** |
 | `~/.config/agent-kit/env` | Orchestrator settings and its GitHub token (private, `chmod 600`) |
-| `~/.config/systemd/user/agent-orchestrator.*` | The 30-minute timer that runs the orchestrator |
+| `~/.config/systemd/user/agent-orchestrator.*` | The 10-minute timer that runs the orchestrator |
 
 ---
 
@@ -154,11 +157,11 @@ with a JSON block of **subtasks**. Each subtask:
 - says which test must pass (`acceptance`);
 - lists up to 2 files from `.agent/unity-guides/` to read first (`guides`).
 
-Editor-only work (scenes, prefabs, art) goes into `manual_steps` for you. The issue moves to
-`backlog`.
+New scenes become **builder subtasks** (see below). Other Editor work (changing existing scenes,
+prefabs, art, polish) goes into `manual_steps` for you. The issue moves to `backlog`.
 
 **4. Implementation (the orchestrator, your laptop).** A systemd timer runs
-`~/agent-kit/orchestrator/orchestrator.py` every 30 minutes. A run is skipped (not failed) if
+`~/agent-kit/orchestrator/orchestrator.py` every 10 minutes. A run is skipped (not failed) if
 Docker Desktop or Ollama isn't running. When it finds work:
 
 1. Labels the oldest `backlog` issue `in-progress` and reads its latest spec and plan.
@@ -177,6 +180,35 @@ Docker Desktop or Ollama isn't running. When it finds work:
 
 The agents append their reasoning to `.agent/notes/issue-N.md`, which feeds the "Decisions and
 why" part of the PR summary.
+
+#### Builder subtasks (new scenes, done by Claude Code)
+
+`.unity`, `.prefab`, `.asset` and `.meta` files are only ever written by Unity, never typed out by
+an AI: hand-written scene files break easily and silently. Instead, a **builder subtask** has the AI
+write a small C# Editor script that tells Unity what to build, and Unity saves the files.
+
+```mermaid
+flowchart LR
+    P["Plan: subtask with kind: builder"] --> C["Claude Code writes<br/>Assets/Editor/SceneBuilders/XBuilder.cs"]
+    C --> T["Unity: compile + EditMode tests"]
+    T --> B["Unity batch mode runs<br/>XBuilder.Build()"]
+    B --> S["Unity saves Assets/Scenes/X.unity<br/>(+ .meta, Build Settings)"]
+    S --> T2["Unity: tests again"] --> K["Commit"]
+```
+
+- Builder subtasks skip the local model and go **straight to Claude Code** (Editor scripting is
+  harder and rarer than game code). Up to 2 attempts, each given the previous errors.
+- The plan names `build_method` (e.g. `Game.EditorTools.SceneBuilders.MainMenuBuilder.Build`) and
+  `outputs` (the scenes it must create). The orchestrator fails the subtask if Unity reports an error
+  or an output is missing.
+- Builders use `SceneBuilderKit`, which knows this project's quirks: Input System only (so the
+  EventSystem gets `InputSystemUIInputModule`), no TextMeshPro resources (legacy uGUI `Text`), a 2D
+  orthographic camera, a 1920x1080 scaling canvas, saved OnClick listeners and private
+  `[SerializeField]` fields.
+- **Builders only create scenes that don't exist yet.** Once a scene exists it's yours: polish its
+  layout and art in the Editor, and no builder will overwrite it. To regenerate a scene from
+  scratch, close the Editor, delete the scene, and run from the project folder:
+  `Unity -batchmode -quit -projectPath . -executeMethod <build_method>`.
 
 **5. PR summary (`pr-summary.yml`, Claude on GitHub).** Starts when a PR from an `agent/` branch in
 this repo opens. Claude checks the diff against the spec and plan and rewrites the PR description:
@@ -207,6 +239,7 @@ check, including anything Claude had to take over.
 | Fine-grained token for the orchestrator (this repo only; code, issues, PRs) | A leak exposing your other repos or account settings |
 | Local model runs in Docker with only the agent clone mounted | The model touching the rest of the laptop |
 | Claude fallback limited to Read/Edit/Write tools | Shell commands from the fallback |
+| Scene files only written by Unity (builders), never as text; builders skip existing scenes | Broken scenes, and generated scenes overwriting your polish |
 
 ---
 
@@ -326,7 +359,7 @@ secret `DEPLOY_WEBHOOK_SECRET`.
 4. **Skim the plan** when it's posted. Are the subtasks small? Are the manual steps ones you're
    willing to do? If the plan is wrong: remove `backlog`, comment what's wrong, and add
    `approved` again to re-plan.
-5. **Let the laptop work.** Keep **Docker Desktop open**. Within 30 minutes the issue becomes
+5. **Let the laptop work.** Keep **Docker Desktop open**. Within 10 minutes the issue becomes
    `in-progress`. Follow it with `journalctl --user -u agent-orchestrator -f`.
 6. **Review the PR** when the issue becomes `in-review`. Read Claude's summary, then playtest:
    ```
