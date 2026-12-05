@@ -430,7 +430,7 @@ lines: systemd doesn't strip comments at the end of a line.
 | `GH_TOKEN` | fine-grained token | This repo only; Contents, Issues, Pull requests: read and write |
 | `AGENT_WORKTREE` | `~/agent-work/to-the-top` | The agent's clone |
 | `UNITY_PATH` | `~/Unity/Hub/Editor/6000.3.29f1/Editor/Unity` | Editor used for tests |
-| `LLM_MODEL` | `openai/qwen2.5:32b` | Local model (served by Ollama) |
+| `LLM_MODEL` | `openai/qwen3.6:35b` | Local model (served by Ollama) |
 | `LOCAL_ATTEMPTS` | `2` | Local tries per subtask before Claude takes over |
 | `AGENT_TIMEOUT_MIN` | `45` | Time limit per local attempt |
 | `CLAUDE_FALLBACK` | `1` | `0` never hands a subtask to Claude |
@@ -467,9 +467,11 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 
 - **Token expiry:** the orchestrator's fine-grained token expires on the date you chose. Make a
   new one (same settings) and replace `GH_TOKEN` in the env file.
-- **Local model:** `qwen2.5:32b` runs at about 2.5 tokens/s on this laptop (mostly on the CPU).
-  To try a faster one, `ollama pull <model>` and change `LLM_MODEL`, for example the MoE
-  `qwen3.6:35b-a3b` (about 3B active parameters) or `qwen2.5-coder:14b`.
+- **Local model:** `qwen3.6:35b` (MoE, about 3B active parameters) runs at about 42 tokens/s on
+  this laptop, almost all on the GPU. It was chosen in a benchmark on 2026-12-05 against
+  `qwen3-coder:30b`, `qwen3.8:27b` and `qwen3-coder-next`: 6 C# tasks with hidden tests, where it
+  was the only model to pass all 6 without the Claude fallback, and the fastest (28 min).
+  To try another model, `ollama pull <model>` and change `LLM_MODEL`.
 - **Pinned versions:** GameCI's CLI (`cliVersion`), image version, Caddy and Alpine are pinned on
   purpose. Bump them deliberately, one at a time, and watch the next build.
 - **Unity guides:** `.agent/unity-guides/` is a snapshot of Unity's agent plugin. Refresh it by
