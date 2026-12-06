@@ -44,5 +44,25 @@ namespace Game.Tests.EditMode
             Assert.Throws<System.ArgumentException>(
                 () => SceneBuilderKit.SetSerializedField(_canvas, "_nope", 1));
         }
+
+        [Test]
+        public void AddInputField_WiresTextAndPlaceholder()
+        {
+            var field = SceneBuilderKit.AddInputField(_canvas.transform, "UsernameField", "Username",
+                                                      Vector2.zero, new Vector2(600f, 70f));
+
+            Assert.IsNotNull(field.textComponent);
+            Assert.AreEqual("Username", ((Text)field.placeholder).text);
+            Assert.AreEqual(InputField.ContentType.Standard, field.contentType);
+        }
+
+        [Test]
+        public void AddInputField_Password_IsMasked()
+        {
+            var field = SceneBuilderKit.AddInputField(_canvas.transform, "PasswordField", "Password",
+                                                      Vector2.zero, new Vector2(600f, 70f), password: true);
+
+            Assert.AreEqual(InputField.ContentType.Password, field.contentType);
+        }
     }
 }

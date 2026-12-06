@@ -118,6 +118,51 @@ namespace Game.EditorTools.SceneBuilding
             return button;
         }
 
+        /// <summary>Input field with an Image background, Text (editable), and a gray Placeholder child.</summary>
+        public static InputField AddInputField(Transform parent, string name, string placeholder,
+                                               Vector2 position, Vector2 size, bool password = false)
+        {
+            var rect = NewRect(parent, name, position, size);
+
+            var image = rect.gameObject.AddComponent<Image>();
+            image.color = new Color(0.15f, 0.17f, 0.22f);
+
+            var inputField = rect.gameObject.AddComponent<InputField>();
+            inputField.targetGraphic = image;
+
+            // Editable text child ("Text") stretched to fill the input field
+            var textRectTransform = NewRect(rect, "Text", Vector2.zero, size);
+            textRectTransform.anchorMin = Vector2.zero;
+            textRectTransform.anchorMax = Vector2.one;
+            textRectTransform.sizeDelta = Vector2.zero;
+            var textComponent = textRectTransform.gameObject.AddComponent<Text>();
+            textComponent.text = "";
+            textComponent.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            textComponent.fontSize = 36;
+            textComponent.alignment = TextAnchor.MiddleLeft;
+            textComponent.horizontalOverflow = HorizontalWrapMode.Overflow;
+            textComponent.color = Color.white;
+            inputField.textComponent = textComponent;
+
+            // Placeholder text child ("Placeholder") stretched to fill, colored gray
+            var placeholderRectTransform = NewRect(rect, "Placeholder", Vector2.zero, size);
+            placeholderRectTransform.anchorMin = Vector2.zero;
+            placeholderRectTransform.anchorMax = Vector2.one;
+            placeholderRectTransform.sizeDelta = Vector2.zero;
+            var placeholderComponent = placeholderRectTransform.gameObject.AddComponent<Text>();
+            placeholderComponent.text = placeholder;
+            placeholderComponent.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            placeholderComponent.fontSize = 36;
+            placeholderComponent.alignment = TextAnchor.MiddleLeft;
+            placeholderComponent.horizontalOverflow = HorizontalWrapMode.Overflow;
+            placeholderComponent.color = new Color(0.6f, 0.6f, 0.6f);
+            inputField.placeholder = placeholderComponent;
+
+            inputField.contentType = password ? InputField.ContentType.Password : InputField.ContentType.Standard;
+
+            return inputField;
+        }
+
         /// <summary>Saved (persistent) OnClick listener, the same as wiring it in the Inspector.</summary>
         public static void AddClick(Button button, UnityAction action)
         {
