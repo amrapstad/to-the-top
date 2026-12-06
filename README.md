@@ -87,6 +87,7 @@ Assets/
 scripts/
   create-labels.sh          creates the pipeline labels (run once)
   patch-notes-input.sh      collects changes since the last build for the patch notes
+  art-info.py               reads .aseprite art attached to issues (size, tags) and stores it
 ugs/high_scores.lb          the leaderboard's configuration (Unity Gaming Services)
 CLAUDE.md                   rules every AI agent reads on every run
 ```
@@ -439,8 +440,9 @@ Start new kinds of work with pure logic (Core plus tests) before Unity wiring an
 
 ### Adding animated art (Aseprite)
 
-Nothing in the pipeline draws. You draw the frames; the pipeline does the rest (import, animation
-clips, Animator, prefab, physics, effects and the code that plays the right animation).
+Nothing in the pipeline draws. You draw the frames; the pipeline does the rest: storing the file,
+import, animation clips, Animator, prefab, physics, effects, and the code that plays the right
+animation.
 
 1. **Draw it in Aseprite.** Keep the game's scale: **16 pixels = 1 Unity unit**. Leave enough
    empty canvas for the biggest frame (a hop needs room above the character). Layers are fine;
@@ -449,17 +451,28 @@ clips, Animator, prefab, physics, effects and the code that plays the right anim
    as `idle`, `walk`, `hop`, `attack`, `hurt` or `die`. In the tag's properties, set **Repeat** to
    ∞ for animations that loop (idle, walk) and to 1 for ones that play once (attack, hurt, die).
    Frame durations become the animation's timing.
-3. **Get the file onto `main`** at `Assets/Art/<Name>.aseprite`, before the plan is made. The
-   easiest way: on GitHub, **Add file → Upload files**, choose "create a new branch", open the PR
-   and merge it. No Unity needed; the `.meta` file is created later by the pipeline.
-4. **Open an idea that names the file and the tags**, and say what the thing does:
-   > "Slime enemy using `Assets/Art/Slime.aseprite` (tags idle, hop, hurt, die). It hops toward the
-   > player every 2 seconds, has 2 HP, plays hurt when hit and die at 0 HP, then disappears with a
-   > green splat."
+3. **Zip it and attach it to the idea.** GitHub doesn't accept `.aseprite` attachments, so put the
+   file (or several) in a `.zip` and drag it into the Idea form's **Art** field. Then describe what
+   the thing does:
+   > "A slime enemy. It hops toward the player every 2 seconds, has 2 HP, plays its hurt animation
+   > when hit and dies at 0 HP, then disappears with a green splat."
 
-The plan then has code subtasks for the behaviour, and an asset builder subtask for the controller,
-prefab and splat effect. If the spec asks for art that isn't there yet, it lists the file and tags
-to add under manual work.
+What happens to the file:
+
+- **Spec:** a workflow step reads the attachment (`scripts/art-info.py`) and gives Claude its size
+  and tags. The spec gets an **Art** section saying where each file will be stored (for example
+  `Assets/Art/Enemies/Slime.aseprite`; folders are Characters, Enemies, Pickups, Effects, Props,
+  UI) and whether the tags cover what the idea needs. Missing tags show up under open questions:
+  fix the file, attach the new zip in a comment, and comment `/refine`.
+- **Plan:** an `art` list says which attachment goes where, and the asset builder subtask uses
+  those paths and tags.
+- **Laptop:** before the first subtask, the orchestrator downloads the zip, checks that each file
+  really is an Aseprite file, stores it under `Assets/Art/`, and commits it on the issue's branch.
+  The art reaches `main` in the same PR as the code and prefabs.
+
+To change art later, open an idea like "new slime frames" with the new zip attached. The file is
+replaced, and existing prefabs pick up the new frames through the import. You can also put art on
+`main` yourself (Add file → Upload files on GitHub, as a PR) and name the path in the idea.
 
 To see the whole flow before drawing your own, `~/agent-kit/examples/Slime.aseprite` is a tiny
 test slime with exactly those four tags.
@@ -523,7 +536,8 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 | Laptop never picks up `backlog` issues | Docker Desktop or Ollama not running (runs are skipped), or the timer is off | Open Docker Desktop; `systemctl --user status ollama agent-orchestrator.timer` |
 | Agent chats but never edits files | Context too small, or the model fails tool calls | Check `ollama ps`; try another model (see Maintenance) |
 | Every subtask escalates to Claude | Subtasks too big or too slow for the local model | Ask for smaller subtasks when approving; raise `AGENT_TIMEOUT_MIN` |
-| Builder: "Art file not found" | The `.aseprite` file isn't on `main` (or has another name) | Merge the art first, then remove `needs-human` and add `backlog` |
+| Builder: "Art file not found" | The art wasn't attached (or the plan's `art` list is empty) and isn't on `main` | Attach the zip in a comment and re-plan (`approved`), or put the file on `main` |
+| "Could not store attached art" | The attachment isn't a readable `.aseprite` (or zip of one), or it was deleted | Attach a new zip in a comment, comment `/refine`, then approve again |
 | Builder: "No Aseprite tag 'hop'" | The tag is spelled differently in the file (the error lists the real tags) | Rename the tag in Aseprite and merge, or comment the right name and re-plan |
 | A subtask fails although the code looks right | A planned test case expects the wrong value (the agent is told never to change one) | Fix the case in the plan: comment the right value and add `approved` to re-plan |
 | Unity log: "another Unity instance is running" | The agent clone is open in the Editor | Close it; only ever open your own copy |

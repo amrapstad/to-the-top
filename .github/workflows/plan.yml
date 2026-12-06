@@ -28,6 +28,14 @@ jobs:
       - name: Mark as planning
         run: gh issue edit "$ISSUE" --add-label planning --remove-label needs-approval
 
+      - name: Inspect attached art
+        # Reads the .aseprite files (usually zipped) attached to the issue, so Claude sees their
+        # size and tags without needing download or shell access itself.
+        run: |
+          python3 scripts/art-info.py --issue "$ISSUE" > art-info.md 2>&1 \
+            || echo "Art check failed (see the step log)." >> art-info.md
+          cat art-info.md
+
       - name: Claude writes the plan
         uses: anthropics/claude-code-action@v1
         with:
@@ -78,6 +86,12 @@ jobs:
               asking the owner for it (with the tags needed) instead of an asset builder.
             - Changing existing scenes, prefabs, controllers or art, and visual polish, stay under
               manual_steps.
+            - Attached art: art-info.md lists the .aseprite files attached to the issue (URL, file
+              name, size, tags). For each one the spec's Art section places, add an entry to the
+              top-level "art" list: {"url": the URL from art-info.md, "file": the file name, "path":
+              the spec's Assets/Art/... path}. The orchestrator stores these files before the first
+              subtask, so asset builders can use those paths and the tags listed in art-info.md.
+              Use [] when nothing is attached. Never invent a URL.
             - "acceptance" names the test(s) that must pass, or says "compiles" for wiring code.
             - "tests" (code subtasks with tests) lists the test cases the implementer must write, one
               string each: "TestName: setup/input -> exact expected result". Work every expected
@@ -137,6 +151,8 @@ jobs:
                   "guides": []
                 }
               ],
+              "art": [{"url": "https://github.com/user-attachments/files/123/Slime.zip",
+                       "file": "Slime.aseprite", "path": "Assets/Art/Enemies/Slime.aseprite"}],
               "manual_steps": ["Editor work for the owner, or empty"]
             }
             ```

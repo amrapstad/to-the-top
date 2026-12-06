@@ -15,7 +15,8 @@ Players log in with username + password, have their own cloud save, and share on
 - `Assets/Editor/`            Editor-only tools, never in builds. Assembly: `Game.EditorTools`
   (namespace `Game.EditorTools.*`). Scene builders live in `Assets/Editor/SceneBuilders/`,
   asset builders (prefabs, animation, effects) in `Assets/Editor/AssetBuilders/`.
-- `Assets/Art/`                art drawn by the human, e.g. `.aseprite` files with one tag per animation
+- `Assets/Art/<Category>/`     art drawn by the human (`.aseprite`, one tag per animation). Categories:
+  Characters, Enemies, Pickups, Effects, Props, UI. Art attached to an issue is stored here by the pipeline.
 - `Assets/Scenes/`, `Assets/Prefabs/`, `Assets/Animation/`  owned by the human; new ones may come from a builder
 - `.agent/notes/`             implementation notes per issue (append, don't rewrite)
 
