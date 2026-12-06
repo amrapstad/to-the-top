@@ -51,7 +51,7 @@ jobs:
             - Spell out exact file paths, class names, method signatures and the data shapes.
             - Logic goes in plain C# under Assets/Scripts/Core with an EditMode test in
               Assets/Tests/EditMode. MonoBehaviours stay thin.
-            - Never ask any subtask to write .unity, .prefab, .asset or .meta files as text.
+            - Never ask any subtask to write .unity, .prefab, .asset, .controller, .anim or .meta files as text.
             - NEW scenes (camera, Canvas, EventSystem, text, buttons, adding components, setting their
               serialized fields, wiring button OnClick, Build Settings order) come from a BUILDER subtask:
               "kind": "builder", one file Assets/Editor/SceneBuilders/<Name>Builder.cs (namespace
@@ -60,8 +60,24 @@ jobs:
               "build_method": "Game.EditorTools.SceneBuilders.<Name>Builder.Build";
               "outputs": the scene paths it must create. Put it after the subtasks that add the
               components it uses. Name the exact objects, texts, components, field values and clicks.
-              Builders only create scenes that don't exist yet. Changing existing scenes, prefabs,
-              art and visual polish stay under manual_steps.
+              Builders only create scenes that don't exist yet.
+            - Animated characters, enemies, pickups and effects from an .aseprite file the owner added
+              under Assets/Art come from an ASSET BUILDER subtask: "kind": "builder", one file
+              Assets/Editor/AssetBuilders/<Name>Builder.cs (namespace Game.EditorTools.AssetBuilders)
+              with public static void Build() using Game.EditorTools.AssetBuilding.AnimationBuilderKit
+              (read Assets/Editor/AssetBuilding/AnimationBuilderKit.cs): ImportAseprite, LoadClips/Clip
+              (one clip per Aseprite tag, named exactly like the tag), CreateControllerIfMissing
+              (states, parameters, transitions), BuildPrefabIfMissing with AddVisual and AddBody2D,
+              BuildBurstEffectIfMissing for particle effects. "outputs": the .controller and .prefab
+              paths (Assets/Animation/, Assets/Prefabs/<Kind>/). Read the .aseprite file's tags first
+              if they're named in the issue; if not, name the tags you expect in instructions and
+              acceptance, so a missing tag fails clearly. Put it after the subtasks that add the
+              MonoBehaviours it attaches; those scripts trigger animations by the parameter names
+              you choose (e.g. animator.SetTrigger("Hop")), so spell the names out in both subtasks.
+              Nothing in the pipeline draws art: when the art file doesn't exist, add a manual step
+              asking the owner for it (with the tags needed) instead of an asset builder.
+            - Changing existing scenes, prefabs, controllers or art, and visual polish, stay under
+              manual_steps.
             - "acceptance" names the test(s) that must pass, or says "compiles" for wiring code.
             - "tests" (code subtasks with tests) lists the test cases the implementer must write, one
               string each: "TestName: setup/input -> exact expected result". Work every expected
@@ -107,6 +123,18 @@ jobs:
                   "acceptance": "the scene is created and the tests still pass",
                   "tests": [],
                   "guides": [".agent/unity-guides/ui-ugui.md"]
+                },
+                {
+                  "id": 3,
+                  "kind": "builder",
+                  "title": "Build the Slime prefab and animations",
+                  "files": ["Assets/Editor/AssetBuilders/SlimeBuilder.cs"],
+                  "build_method": "Game.EditorTools.AssetBuilders.SlimeBuilder.Build",
+                  "outputs": ["Assets/Animation/Slime.controller", "Assets/Prefabs/Enemies/Slime.prefab"],
+                  "instructions": "ImportAseprite(\"Assets/Art/Slime.aseprite\"); states idle (default), hop, hurt, die from tags of the same names; triggers Hop, Hurt, Die; idle->hop on Hop, hop->idle at exit time, Any->hurt on Hurt, hurt->idle at exit time, Any->die on Die; prefab with AddVisual, AddBody2D and SlimeView",
+                  "acceptance": "the controller and prefab are created and the tests still pass",
+                  "tests": [],
+                  "guides": []
                 }
               ],
               "manual_steps": ["Editor work for the owner, or empty"]
