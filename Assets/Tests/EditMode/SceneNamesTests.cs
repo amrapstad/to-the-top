@@ -10,6 +10,7 @@ namespace Game.Tests.EditMode
         [Test]
         public void Names_AreExpected()
         {
+            Assert.AreEqual("Login", SceneNames.Login);
             Assert.AreEqual("MainMenu", SceneNames.MainMenu);
             Assert.AreEqual("Game", SceneNames.Game);
             Assert.AreEqual("Leaderboard", SceneNames.Leaderboard);
