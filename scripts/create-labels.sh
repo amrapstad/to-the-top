@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Creates the pipeline labels. Run once from inside the repo: bash scripts/create-labels.sh
 set -euo pipefail
+gh label create product        --color "1d9a6c" --description "The game: features and fixes players see" --force
+gh label create pipeline       --color "57606a" --description "How the game is built: AI pipeline, workflows, deploy, tooling (not the game)" --force
 gh label create idea           --color "c5def5" --description "Rough idea, Claude will write a spec" --force
 gh label create refining       --color "fbca04" --description "Claude is writing the spec" --force
 gh label create needs-approval --color "d93f0b" --description "Spec ready: your turn" --force

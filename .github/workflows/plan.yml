@@ -12,9 +12,12 @@ jobs:
   plan:
     # `approved` plans a spec without generated art; a spec with an "Art to generate" section goes to
     # the art stage (art.yml) first, and `art-approved` plans it once the owner accepts the art.
+    # Pipeline issues (label `pipeline`, from the Pipeline change form) never enter the game pipeline.
     if: >-
-      (github.event.label.name == 'approved' || github.event.label.name == 'art-approved') &&
-      github.event.sender.login == github.repository_owner
+      !contains(github.event.issue.labels.*.name, 'pipeline') && (
+        (github.event.label.name == 'approved' || github.event.label.name == 'art-approved') &&
+        github.event.sender.login == github.repository_owner
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:

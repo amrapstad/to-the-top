@@ -21,13 +21,16 @@ jobs:
     # Runs only for the repo owner: when they add `idea` (or open an issue from the Idea form,
     # which adds it), or comment "/refine" on an issue. Others' issues never start a run.
     # workflow_dispatch needs write access to the repo (the owner, or epic.yml's token).
+    # Pipeline issues (label `pipeline`, from the Pipeline change form) never enter the game pipeline.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'issues' && github.event.label.name == 'idea' &&
-       github.event.sender.login == github.repository_owner) ||
-      (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
-       startsWith(github.event.comment.body, '/refine') &&
-       github.event.comment.user.login == github.repository_owner)
+      !contains(github.event.issue.labels.*.name, 'pipeline') && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'issues' && github.event.label.name == 'idea' &&
+         github.event.sender.login == github.repository_owner) ||
+        (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+         startsWith(github.event.comment.body, '/refine') &&
+         github.event.comment.user.login == github.repository_owner)
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

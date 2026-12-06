@@ -93,13 +93,15 @@ Assets/
   notes/               per-issue implementation notes written by the agents
   unity-guides/        Unity's official guidance the agents read (UGS, 2D physics, UI)
 .github/
-  ISSUE_TEMPLATE/idea.yml   the "Idea" issue form
-  workflows/                refine, epic (split), art, plan, pr-summary, claude (@claude), deploy
+  ISSUE_TEMPLATE/idea.yml   the "Idea" issue form (game features: label `product`)
+  ISSUE_TEMPLATE/pipeline.yml  the "Pipeline change" form (label `pipeline`, not processed by the AI)
+  workflows/                refine, epic (split), art, plan, pr-summary, area-label, claude (@claude), deploy
 scripts/
   create-labels.sh          creates the pipeline labels (run once)
   patch-notes-input.sh      collects changes since the last build for the patch notes
   art-info.py               reads .aseprite art attached to issues or generated on a branch (size, tags)
   epic.py                   splits a big idea into part issues, unblocks parts, closes finished epics
+  area-label.sh             labels an issue or PR `product` or `pipeline` (rules inside)
   pixelart.py               pixel-art library for generated art: drawing, .aseprite writer, previews
 art-src/
   style.json                palette and style rules every generated asset follows (edit freely)
@@ -154,6 +156,7 @@ stateDiagram-v2
 
 | Label | Meaning | Whose turn |
 |---|---|---|
+| `product` / `pipeline` | Area, not status: the game, or how it's built (see [Product vs pipeline work](#product-vs-pipeline-work)). Stays after closing | n/a |
 | `idea` | Rough idea, waiting for a spec | Claude |
 | `refining` | Claude is writing the spec | Claude |
 | `needs-approval` | Spec is ready | **You** |
@@ -463,9 +466,10 @@ build**:
 | **Highlights** | What a player gets from this build, in 1–3 sentences |
 | **New features** | Player-visible features in plain words |
 | **Improvements and fixes** | Behaviour changes and bug fixes |
-| **Under the hood** | Classes and systems added, refactors, pipeline and tooling changes |
+| **Under the hood** | Classes and systems added, refactors |
+| **Pipeline** | PRs labeled `pipeline` (workflows, deploy, tooling): one bullet each, never in the highlights or features |
 | **Software and packages** | Unity packages added, updated or removed, with versions |
-| **Merged pull requests** | Every PR in the build with its link, AI-built ones marked |
+| **Merged pull requests** | Every PR in the build with its link, marked (game) or (pipeline) |
 
 The facts come from git, not from Claude's memory: PR titles and their Claude-written summaries,
 the C# files added (with the classes they define), and a diff of `Packages/manifest.json`. Claude
@@ -556,6 +560,27 @@ secret `DEPLOY_WEBHOOK_SECRET`.
 GitHub doesn't notify you about your own actions, and the orchestrator acts as you. So for
 `in-review` and `needs-human`, check the issue labels or the orchestrator log rather than waiting
 for a notification.
+
+### Product vs pipeline work
+
+Every issue and PR carries one **area** label, so game work and pipeline work are told apart at a
+glance in the Issues and Pull requests tabs (filter with `label:product` or `label:pipeline`):
+
+| | `product` (green) | `pipeline` (grey) |
+|---|---|---|
+| **What** | The game: features and fixes players see | How the game is built: AI workflows, orchestrator, local model, builder kits, art tooling, deploy, docs |
+| **Issues** | **Idea** form; titles are plain ("Login menu") | **Pipeline change** form; titles start with `Pipeline:` |
+| **Who does it** | The AI pipeline: spec → plan → laptop | You with Claude Code on the laptop; the spec/art/plan workflows ignore these issues |
+| **Branches** | `agent/issue-N` | `pipeline/<topic>` |
+| **PR titles** | `#N: <issue title>` | `Pipeline: <what changes>` |
+| **Patch notes** | Highlights, New features, Improvements | Only in the short **Pipeline** section |
+
+The labels are added automatically (`area-label.yml`, rules in `scripts/area-label.sh`): Idea
+issues and `agent/` PRs are `product`; Pipeline change issues, issues titled `Pipeline:` and
+`pipeline/` PRs are `pipeline`; parts of a split idea get their epic's area. Any other PR is
+`product` if it changes game files (`Assets/` outside the Editor tools, or a package) and
+`pipeline` otherwise. A label you set by hand is never changed, so fix a wrong one by swapping it.
+Unlike the status labels, the area label stays when an issue closes.
 
 ### Writing good ideas
 
@@ -828,6 +853,8 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 | Art stage: `needs-human` with "The art stage failed" | Claude's run hit an error or the usage limit, or the check found errors it couldn't fix (listed in the comment) | Comment `/art-retry` (with a hint if the check found something), or wait for the usage reset |
 | Previews don't show in the review comment | The images live on `art/issue-N`; the branch was deleted or the run didn't push | Comment `/art-retry` to regenerate |
 | `art-approved` answers "no generated art" | There's no `art/issue-N` branch yet | Add `approved` to the spec to start the art stage |
+| A PR or issue has the wrong area label | The automatic rule guessed from its branch or files | Swap `product`/`pipeline` by hand; it's never changed back |
+| A pipeline issue got no spec | On purpose: issues labeled `pipeline` skip the spec, art and plan workflows | Do it with Claude Code on the laptop; for a game feature use the Idea form |
 | Comment "PR #X was merged, but it didn't close the issue" | The PR description had no `Closes #N`; the safety net closed the issue | Nothing to do; labels are cleared and waiting parts unblocked |
 | `/split` answers "can't be split again" | It's a part of a split part (two levels is the limit) | Shrink its scope (comment what to leave out, `/refine`), or approve it as one bigger PR |
 | `/split` answers "already split" | The parts exist (listed in the epic's "Split into N parts" comment) | Change the design with `/refine` on the epic; edit or close parts directly |

@@ -18,12 +18,15 @@ concurrency:
 jobs:
   art:
     # Only the repo owner starts it: by adding `approved` to a spec, or commenting "/art-retry".
+    # Pipeline issues (label `pipeline`, from the Pipeline change form) never enter the game pipeline.
     if: >-
-      (github.event_name == 'issues' && github.event.label.name == 'approved' &&
-       github.event.sender.login == github.repository_owner) ||
-      (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
-       startsWith(github.event.comment.body, '/art-retry') &&
-       github.event.comment.user.login == github.repository_owner)
+      !contains(github.event.issue.labels.*.name, 'pipeline') && (
+        (github.event_name == 'issues' && github.event.label.name == 'approved' &&
+         github.event.sender.login == github.repository_owner) ||
+        (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+         startsWith(github.event.comment.body, '/art-retry') &&
+         github.event.comment.user.login == github.repository_owner)
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

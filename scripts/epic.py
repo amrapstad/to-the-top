@@ -173,6 +173,7 @@ def split(parent_number: int) -> None:
         raise SystemExit(1)
     m = VISUALS_RE.search(parent.get("body") or "")
     visuals = m.group(1).strip() if m else "Decide for me"
+    area = [l["name"] for l in parent.get("labels") or [] if l["name"] in ("product", "pipeline")] or ["product"]
     numbers, created = {}, []
     for child in children:
         deps = [numbers[d] for d in child["depends_on"]]
@@ -182,8 +183,9 @@ def split(parent_number: int) -> None:
         numbers[child["key"]] = number
         created.append((child, number, deps))
         add_sub_issue(parent_number, number)
-        if deps:
-            edit_labels(number, add=["blocked"])
+        # Issues created with the workflow's token start no workflow, so area-label.yml won't see
+        # them: give each part its epic's area here.
+        edit_labels(number, add=area + (["blocked"] if deps else []))
     table = ["| Part | Issue | Depends on | Status |", "|---|---|---|---|"]
     for child, number, deps in created:
         table.append(f"| {child['key']}. {child['title']} | #{number} | "
