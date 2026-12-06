@@ -24,16 +24,19 @@ deployed automatically.
 ## The big picture
 
 Three places do the work, and you approve twice: once for the **spec**, once for the **merge**.
+When an idea asks for generated art, there is a third approval in between: the **art**.
 
 ```mermaid
 flowchart LR
     subgraph You
         A[Write an Idea issue]
         D[Approve the spec]
+        R[Review the art]
         H[Playtest and merge]
     end
     subgraph GH["GitHub Actions (Claude)"]
         B[Write the spec]
+        AR[Generate art]
         E[Plan subtasks]
         G[Write PR summary]
         J[Build WebGL + patch notes]
@@ -45,12 +48,15 @@ flowchart LR
         K[Serve the new build]
     end
     A --> B --> D --> E --> F --> G --> H --> J --> K
+    D -. "Visuals: Generate art" .-> AR --> R --> E
+    R -. "/art-retry" .-> AR
 ```
 
 | Part | Runs on | Does |
 |---|---|---|
 | **You** | GitHub, Unity | Write ideas, approve specs, playtest, merge |
 | **Claude (Sonnet)** | GitHub Actions | Specs, plans, PR summaries, patch notes |
+| **Claude (Opus)** | GitHub Actions | Generated pixel art, only for ideas that ask for it (the art stage) |
 | **Local model** (Qwen via OpenHands) | Your laptop, in Docker | Writes the code, one small subtask at a time |
 | **Claude Code fallback** | Your laptop | Takes over a subtask the local model fails twice |
 | **Unity** | Your laptop | Compiles and runs EditMode tests after every subtask |
@@ -74,20 +80,27 @@ Assets/
   Editor/              Editor-only tools, never in builds         (assembly Game.EditorTools)
     SceneBuilding/     SceneBuilderKit: helpers every scene builder uses
     SceneBuilders/     builder scripts that create new scenes (see Builder subtasks)
-    AssetBuilding/     AnimationBuilderKit: Aseprite import, Animator Controllers, prefabs, effects
+    AssetBuilding/     AnimationBuilderKit: Aseprite import, Animator Controllers, prefabs, effects,
+                       still images and placeholders
     AssetBuilders/     builder scripts that create animated prefabs and effects
-  Art/                 your art, e.g. .aseprite files with one tag per animation
+  Art/<Category>/      art as .aseprite files (one tag per animation): drawn by you or generated
+  Art/Placeholders/    white square and circle sprites that stand in for art that doesn't exist yet
   Scenes/ Prefabs/ Animation/  yours, edited in the Unity Editor; new ones can come from a builder
 .agent/
   notes/               per-issue implementation notes written by the agents
   unity-guides/        Unity's official guidance the agents read (UGS, 2D physics, UI)
 .github/
   ISSUE_TEMPLATE/idea.yml   the "Idea" issue form
-  workflows/                refine, plan, pr-summary, claude (@claude), deploy
+  workflows/                refine, art, plan, pr-summary, claude (@claude), deploy
 scripts/
   create-labels.sh          creates the pipeline labels (run once)
   patch-notes-input.sh      collects changes since the last build for the patch notes
-  art-info.py               reads .aseprite art attached to issues (size, tags) and stores it
+  art-info.py               reads .aseprite art attached to issues or generated on a branch (size, tags)
+  pixelart.py               pixel-art library for generated art: drawing, .aseprite writer, previews
+art-src/
+  style.json                palette and style rules every generated asset follows (edit freely)
+  generators/<Name>.py      the script that draws each generated asset; rerun it to rebuild the art
+  issue-N.json              which assets an issue generated (art branches only, and copied to main)
 ugs/high_scores.lb          the leaderboard's configuration (Unity Gaming Services)
 CLAUDE.md                   rules every AI agent reads on every run
 ```
@@ -117,7 +130,12 @@ stateDiagram-v2
     refining --> needs_approval: Claude posts the spec
     needs_approval --> refining: You comment changes, then /refine
     needs_approval --> approved: You add the label
-    approved --> planning: plan.yml starts
+    approved --> planning: plan.yml starts (no art to generate)
+    approved --> art_generating: art.yml starts (spec has Art to generate)
+    art_generating --> art_review: Claude posts the art
+    art_review --> art_generating: You comment /art-retry
+    art_review --> art_approved: You add the label
+    art_approved --> planning: plan.yml starts
     planning --> backlog: Claude posts the plan
     backlog --> in_progress: Laptop picks it up
     in_progress --> in_review: All subtasks pass, PR opens
@@ -132,6 +150,9 @@ stateDiagram-v2
 | `refining` | Claude is writing the spec | Claude |
 | `needs-approval` | Spec is ready | **You** |
 | `approved` | You approved the spec | Claude |
+| `art-generating` | Claude is drawing the spec's art (only when the spec has **Art to generate**) | Claude |
+| `art-review` | Generated art is ready | **You** |
+| `art-approved` | You approved the art | Claude |
 | `planning` | Claude is splitting the work into subtasks | Claude |
 | `backlog` | Planned, waiting for the laptop | Laptop |
 | `in-progress` | The local model is implementing it | Laptop |
@@ -146,13 +167,40 @@ queue as `backlog` and run one at a time, oldest first.
 **1. Spec (`refine.yml`, Claude on GitHub).** Starts when *you* add `idea` (the Idea form adds it
 for you), or when you comment `/refine`. Claude reads `CLAUDE.md`, the issue and its comments,
 looks at the relevant code, and posts a spec comment marked `<!-- refined-spec -->`: user story,
-scope, testable acceptance criteria, technical approach, manual Unity steps, size, and open
-questions with suggested defaults. Your latest comments always override earlier text.
+scope, testable acceptance criteria, a **Visuals** table, technical approach, manual Unity steps,
+size, and open questions with suggested defaults. Your latest comments always override earlier text.
+
+The **Visuals** table has one row per visible element and says where its look comes from, so you
+see every choice before approving (see [Choosing visuals](#choosing-visuals)):
+
+| Source | Meaning |
+|---|---|
+| Built-in UI | Unity UI: Canvas, text, buttons, colored images |
+| Built-in tools | Particles, lines, plain shapes and colors |
+| Your art | An `.aseprite` file you attached or that is already in `Assets/Art` |
+| Generate | Drawn by Claude in the art stage, reviewed by you before any code |
+| Needs art | A tinted square or circle placeholder for now; the spec names the file to draw later |
+
+When there are **Generate** rows, the spec also has an **Art to generate** section with one brief
+per asset: file path, size in pixels, tags (name, frame count, loops or once) and the look.
 
 **2. Approval (you).** Read the spec. Add the label `approved` to accept it, or comment what to
 change and then comment `/refine` for a new version.
 
-**3. Plan (`plan.yml`, Claude on GitHub).** Starts when *you* add `approved`. Claude acts as the
+**2b. Art stage (`art.yml`, Claude on GitHub, only for specs with Art to generate).** Starts when
+you add `approved` to such a spec; planning waits. See [Generated art](#generated-art-the-art-stage).
+
+1. Claude (Opus) writes one Python generator script per asset with `scripts/pixelart.py`, which
+   places every pixel and saves a tagged `.aseprite` file plus previews. Claude looks at each preview
+   and improves the script, at least twice per asset.
+2. A check reruns every generator and compares the files with the briefs: size, tag names, frame
+   counts, loop settings, no empty animations, palette colors.
+3. The art is committed to the branch `art/issue-N`, and Claude posts a review comment with an
+   animated preview of every animation, all frames, and a note per asset. The issue becomes `art-review`.
+4. You either comment `/art-retry <what to change>` for another round, or add `art-approved`.
+
+**3. Plan (`plan.yml`, Claude on GitHub).** Starts when *you* add `approved` (or `art-approved`
+after the art stage). Claude acts as the
 architect for a much smaller local model and posts a plan comment marked `<!-- agent-plan -->`
 with a JSON block of **subtasks**. Each subtask:
 
@@ -165,9 +213,10 @@ with a JSON block of **subtasks**. Each subtask:
   expected values in its own tests;
 - lists up to 2 files from `.agent/unity-guides/` to read first (`guides`).
 
-New scenes, and animated prefabs made from your Aseprite art, become **builder subtasks** (see
-below). Other Editor work (changing existing scenes and prefabs, drawing art, polish) goes into
-`manual_steps` for you. The issue moves to `backlog`.
+New scenes, and prefabs made from Aseprite art (yours or generated) or from placeholders, become
+**builder subtasks** (see below), following the spec's Visuals table. The plan's `art` list says
+which attached or generated file goes where. Other Editor work (changing existing scenes and
+prefabs, drawing "Needs art" files, polish) goes into `manual_steps` for you. The issue moves to `backlog`.
 
 **4. Implementation (the orchestrator, your laptop).** A systemd timer runs
 `~/agent-kit/orchestrator/orchestrator.py` every 10 minutes. A run is skipped (not failed) if
@@ -222,7 +271,7 @@ flowchart LR
   `Unity -batchmode -quit -projectPath . -executeMethod <build_method>`.
 
 **Asset builders** work the same way for animated things: characters, enemies, pickups and
-effects. You draw the art; the builder does the Unity setup.
+effects. The art comes from you or from the art stage; the builder does the Unity setup.
 
 ```mermaid
 flowchart LR
@@ -244,6 +293,11 @@ flowchart LR
     the Animator, so redrawing the art in Aseprite updates the prefab. `AddBody2D` adds a
     Rigidbody2D and a collider fitted to the sprite.
   - `BuildBurstEffectIfMissing` makes one-shot particle effects (dust, splats, sparks).
+  - `ImportStaticSprite` imports a single image (logo, UI frame, background, prop) with the same
+    settings and returns its sprite: `AddStaticVisual` puts it in a prefab, or a scene builder sets
+    it on a UI `Image`.
+  - `AddPlaceholderVisual` stands in for art that doesn't exist yet ("Needs art"): a tinted square or
+    circle of a given size. Swap in the real art later by rebuilding the prefab with `AddVisual`.
 - Game scripts play animations through Animator parameters (`SetTrigger("Hop")`), and the plan
   spells out the same names in the script subtask and the builder subtask.
 - Like scenes, **controllers and prefabs are only created if they don't exist yet**. After that,
@@ -279,6 +333,7 @@ check, including anything Claude had to take over.
 | Local model runs in Docker with only the agent clone mounted | The model touching the rest of the laptop |
 | Claude fallback limited to Read/Edit/Write tools | Shell commands from the fallback |
 | Scene files only written by Unity (builders), never as text; builders skip existing scenes | Broken scenes, and generated scenes overwriting your polish |
+| Art stage: only you start it, the job has no stored git credentials while Claude runs Python, only `.aseprite` files and `art-src/` are committed, and only to `art/issue-N` | Generated art touching code, `main` or anything outside the art folders |
 
 ---
 
@@ -392,9 +447,14 @@ secret `DEPLOY_WEBHOOK_SECRET`.
 ### The daily loop
 
 1. **Open an idea.** On GitHub: **Issues → New issue → Idea**. A few rough sentences are enough.
+   Pick **Visuals** (see [Choosing visuals](#choosing-visuals)); "Decide for me" is fine.
 2. **Wait for the spec** (a few minutes). You get a GitHub notification because the comment comes
    from the `github-actions` bot.
 3. **Approve or refine.** Add the label `approved`, or comment what to change and then `/refine`.
+   Check the Visuals table too: comment "make the splat drawn art" or "use a placeholder for the
+   coin" and `/refine` to change a row.
+   - **With generated art:** wait for the art review comment (about 10–30 minutes), then
+     `/art-retry <feedback>` or add `art-approved`. See [Generated art](#generated-art-the-art-stage).
 4. **Skim the plan** when it's posted. Are the subtasks small? Are the manual steps ones you're
    willing to do? Do the planned `tests` expect what you want? A wrong expected value there is
    copied into the code, so this is the cheapest place to catch it. If the plan is wrong: remove `backlog`, comment what's wrong, and add
@@ -438,11 +498,73 @@ test cases in the plan.
 If Claude marks a spec **Size: L**, it suggests a split; open the parts as separate ideas.
 Start new kinds of work with pure logic (Core plus tests) before Unity wiring and services.
 
+### Choosing visuals
+
+The Idea form's **Visuals** field says where the look comes from:
+
+| Option | What happens |
+|---|---|
+| **Decide for me** (default) | Built-in Unity for UI and effects. Things the player must recognize (hero, enemies, pickups, logo) use art from `Assets/Art` if it exists, otherwise a placeholder marked **Needs art**. Never generates art. |
+| **Built-in only** | No art files: Unity UI, shapes, colors, particles; placeholders where something needs a shape. |
+| **I'm attaching art** | Your attached `.aseprite` files for what they cover, built-in for the rest. See [Adding animated art](#adding-animated-art-aseprite). |
+| **Generate art** | Everything that should be drawn and isn't in `Assets/Art` yet is drawn by Claude in the art stage. You review it before any code is written. See [Generated art](#generated-art-the-art-stage). |
+
+Whatever you pick, the spec's Visuals table shows the result per element, and you can change any
+row before approving. Placeholders keep a feature playable without art: draw the file later, open
+an idea like "slime art" with it attached, and the prefab is rebuilt with the real art.
+
+### Generated art (the art stage)
+
+With **Visuals: Generate art**, art is made and approved before the code, as its own step:
+
+```mermaid
+flowchart LR
+    S["Spec with Art to generate<br/>(one brief per asset)"] -->|you add approved| G["art.yml: Claude writes a<br/>generator per asset, checks<br/>its previews, improves it"]
+    G --> C["Check: size, tags,<br/>frames, palette"] --> P["Branch art/issue-N<br/>+ review comment"]
+    P -->|/art-retry feedback| G
+    P -->|you add art-approved| L["Plan + laptop:<br/>art copied into the PR,<br/>asset builders use it"]
+```
+
+**Reviewing.** The review comment shows each asset with an animated preview per animation (every
+animation loops in the preview; the ones marked *once* play a single time in the game), all frames
+under **All frames**, and Claude's note on what it drew. Then:
+
+| You want | Do |
+|---|---|
+| The art as it is | Add the label `art-approved`. Planning starts. |
+| Changes | Comment `/art-retry` plus what to change. |
+| Changes to one asset only | Start with its name: `/art-retry Slime: rounder body, darker outline, slower idle`. The other assets stay exactly as they are. |
+| Your own file for one asset | Attach a zip with an `.aseprite` file of the same name (`Slime.aseprite`), then add `art-approved`. Your file is used instead. |
+| Different assets, sizes or animations | That's the spec: comment what to change and `/refine`, then approve again. The art stage starts over from the earlier scripts. |
+
+Every round is a new comment, so earlier rounds stay visible for comparison. There is no limit on
+rounds, but each one is a Claude run on Opus.
+
+**Writing good feedback.** Be concrete and visual: "eyes 1 px higher", "body two shades darker",
+"the hop needs a squash frame before it leaves the ground", "die should end in a flat puddle, not
+nothing", "idle is too fast". "Make it better" gives Claude nothing to aim at.
+
+**What it's good at.** Small, simple subjects at 16–32 px: slimes, blobs, pickups, projectiles,
+particles and effects, icons, tiles, simple props and UI frames. Detailed characters with smooth
+walk cycles are much harder to get right in code: for your hero, draw it yourself or start from a
+generated draft and touch it up in Aseprite.
+
+**Where things end up.** On approval, the plan's `art` list points at `art/issue-N`. The laptop
+copies each `.aseprite` file plus its generator script into the feature's PR, so the art reaches
+`main` together with the code. The previews stay on the art branch; delete the branch after
+merging if you like (`git push origin --delete art/issue-N`).
+
+**The look.** `art-src/style.json` holds the palette (16 named colors) and the style rules (outline,
+light from the top-left, sizes, no stray pixels). Change it and every asset generated afterwards
+follows. To tweak one asset by hand, either edit `art-src/generators/<Name>.py` and run it
+(`python3 art-src/generators/<Name>.py` from the project folder), or open the `.aseprite` file
+in Aseprite and paint over it; after that, don't rerun its generator.
+
 ### Adding animated art (Aseprite)
 
-Nothing in the pipeline draws. You draw the frames; the pipeline does the rest: storing the file,
+You can always draw art yourself. You draw the frames; the pipeline does the rest: storing the file,
 import, animation clips, Animator, prefab, physics, effects, and the code that plays the right
-animation.
+animation. Pick **Visuals: I'm attaching art** on the Idea form.
 
 1. **Draw it in Aseprite.** Keep the game's scale: **16 pixels = 1 Unity unit**. Leave enough
    empty canvas for the biggest frame (a hop needs room above the character). Layers are fine;
@@ -477,6 +599,9 @@ replaced, and existing prefabs pick up the new frames through the import. You ca
 To see the whole flow before drawing your own, `~/agent-kit/examples/Slime.aseprite` is a tiny
 test slime with exactly those four tags.
 
+For a still image (logo, button frame, background, sign), draw one frame without tags. It's
+imported as a single sprite.
+
 ### Cheat sheet
 
 | Task | Command |
@@ -491,6 +616,10 @@ test slime with exactly those four tags.
 | Watch deploys on the server | `ssh root@game.amrap.tech 'cd /opt/to-the-top && docker compose logs -f deploy'` |
 | Fetch the latest build by hand | `ssh root@game.amrap.tech 'cd /opt/to-the-top && docker compose exec deploy /app/fetch.sh'` |
 | Pause the GitHub side | Actions tab → disable the workflows |
+| Generated art: another round | Comment `/art-retry <what to change>` (or `/art-retry Name: ...` for one asset) |
+| Generated art: accept it | Add the label `art-approved` |
+| Rebuild a generated asset by hand | `python3 art-src/generators/<Name>.py` (project folder; writes the `.aseprite` and `art-src/previews/<Name>/`) |
+| Preview any file `pixelart.py` wrote | `python3 scripts/pixelart.py preview Assets/Art/<Category>/<Name>.aseprite` |
 
 ---
 
@@ -500,9 +629,15 @@ test slime with exactly those four tags.
 
 | Secret | Used by | What |
 |---|---|---|
-| `CLAUDE_CODE_OAUTH_TOKEN` | refine, plan, pr-summary, claude, deploy | Claude subscription token (from `/install-github-app`) |
+| `CLAUDE_CODE_OAUTH_TOKEN` | refine, art, plan, pr-summary, claude, deploy | Claude subscription token (from `/install-github-app`) |
 | `UNITY_EMAIL`, `UNITY_PASSWORD` | deploy | A **CI-only** Unity account with email + password login and no 2FA, used for the build's Personal licence |
 | `DEPLOY_WEBHOOK_SECRET` | deploy | Shared secret for signing deploy notifications; must match the VPS's `.env` |
+
+**GitHub repository variables** (same page, **Variables** tab), optional:
+
+| Variable | Used by | What |
+|---|---|---|
+| `ART_MODEL` | art | Model for the art stage. Default `opus` (best at judging its own previews); `sonnet` is cheaper and faster |
 
 **Orchestrator settings** (`~/.config/agent-kit/env` on the laptop). Keep comments on their own
 lines: systemd doesn't strip comments at the end of a line.
@@ -539,6 +674,11 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 | Builder: "Art file not found" | The art wasn't attached (or the plan's `art` list is empty) and isn't on `main` | Attach the zip in a comment and re-plan (`approved`), or put the file on `main` |
 | "Could not store attached art" | The attachment isn't a readable `.aseprite` (or zip of one), or it was deleted | Attach a new zip in a comment, comment `/refine`, then approve again |
 | Builder: "No Aseprite tag 'hop'" | The tag is spelled differently in the file (the error lists the real tags) | Rename the tag in Aseprite and merge, or comment the right name and re-plan |
+| No art stage after `approved` with Visuals "Generate art" | The spec has no **Art to generate** section (everything got a built-in source or already exists) | Comment which elements to generate, `/refine`, approve again |
+| `/art-retry` answers "past that stage" | The art was already approved or planned | To redo the art, comment the change and `/refine`, then approve again |
+| Art stage: `needs-human` with "The art stage failed" | Claude's run hit an error or the usage limit, or the check found errors it couldn't fix (listed in the comment) | Comment `/art-retry` (with a hint if the check found something), or wait for the usage reset |
+| Previews don't show in the review comment | The images live on `art/issue-N`; the branch was deleted or the run didn't push | Comment `/art-retry` to regenerate |
+| `art-approved` answers "no generated art" | There's no `art/issue-N` branch yet | Add `approved` to the spec to start the art stage |
 | A subtask fails although the code looks right | A planned test case expects the wrong value (the agent is told never to change one) | Fix the case in the plan: comment the right value and add `approved` to re-plan |
 | Unity log: "another Unity instance is running" | The agent clone is open in the Editor | Close it; only ever open your own copy |
 | Issue stuck on `needs-human` after a reboot | The run was interrupted | Read the comment, remove `needs-human`, add `backlog` |

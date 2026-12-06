@@ -5,6 +5,8 @@
   art-info.py --report FILE_OR_URL...   report on local files or URLs (.zip or .aseprite)
   art-info.py --fetch URL --member NAME --out PATH
                                         save one .aseprite file (from a .zip, or the URL itself) to PATH
+  art-info.py --branch REF [--base REF] report on the art generated on a branch (e.g. origin/art/issue-14):
+                                        the .aseprite files under Assets/Art it adds or changes
 
 GitHub doesn't accept .aseprite attachments, so the owner zips them. Zip members are read in
 memory and only written where --out says, so names inside the zip never decide a path.
@@ -176,6 +178,33 @@ def report(urls: list) -> str:
     return "\n".join(lines) + "\n"
 
 
+def branch_report(ref: str, base: str) -> str:
+    """The generated art on an art/issue-N branch: every .aseprite file it adds or changes under Assets/Art."""
+    def git(*args):
+        return subprocess.run(["git", *args], capture_output=True, check=True).stdout
+    name = ref.split("/", 1)[1] if ref.startswith("origin/") else ref
+    lines = ["# Generated art", "", f"Branch: {name}", ""]
+    try:
+        paths = [p for p in git("diff", "--name-only", "--diff-filter=AM", f"{base}...{ref}", "--", "Assets/Art")
+                 .decode().split("\n") if p.lower().endswith(ASEPRITE_EXT)]
+    except subprocess.CalledProcessError as err:
+        return "\n".join(lines + [f"ERROR: cannot read {ref}: {err.stderr.decode().strip()}"]) + "\n"
+    if not paths:
+        return "\n".join(lines + ["No generated .aseprite files on this branch."]) + "\n"
+    for path in paths:
+        try:
+            info = parse(git("show", f"{ref}:{path}"))
+        except (ValueError, struct.error, subprocess.CalledProcessError) as err:
+            lines.append(f"- `{path}`: ERROR: {err}")
+            continue
+        tags = ", ".join(f"`{t['name']}` ({t['frames']} frames, {t['ms']} ms, {'loops' if t['loops'] else 'once'})"
+                         for t in info["tags"]) or "none (a still image)"
+        lines.append(f"- `{path}`: {info['width']}x{info['height']} px "
+                     f"({info['width'] / 16:g}x{info['height'] / 16:g} units at 16 px/unit), {info['frames']} frames")
+        lines.append(f"  - tags: {tags}")
+    return "\n".join(lines) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--issue")
@@ -183,6 +212,8 @@ def main():
     ap.add_argument("--fetch")
     ap.add_argument("--member")
     ap.add_argument("--out")
+    ap.add_argument("--branch")
+    ap.add_argument("--base", default="origin/main")
     a = ap.parse_args()
     if a.fetch:
         if not (a.member and a.out):
@@ -197,6 +228,8 @@ def main():
         with open(a.out, "wb") as fh:
             fh.write(files[a.member])
         print(f"saved {a.member} to {a.out}")
+    elif a.branch:
+        print(branch_report(a.branch, a.base), end="")
     elif a.issue:
         print(report(issue_urls(a.issue)), end="")
     elif a.report:

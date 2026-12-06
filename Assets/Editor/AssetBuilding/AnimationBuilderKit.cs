@@ -13,7 +13,8 @@ namespace Game.EditorTools.AssetBuilding
     /// <summary>
     /// Helpers for asset builder scripts (Assets/Editor/AssetBuilders/). The pipeline runs a builder's
     /// static Build() method in Unity batch mode, so Unity itself writes the .controller/.prefab/.meta
-    /// files. The owner draws the art in Aseprite: one tag per animation (idle, hop, hurt, die...).
+    /// files. The art is an .aseprite file, drawn by the owner or generated and approved in the art
+    /// stage: one tag per animation (idle, hop, hurt, die...), or one untagged frame for a still image.
     /// Unity's Aseprite importer turns every tag into an AnimationClip and the file into a model
     /// prefab that those clips animate. This kit configures that import, builds an Animator
     /// Controller from the clips, and builds gameplay prefabs around the model.
@@ -30,6 +31,8 @@ namespace Game.EditorTools.AssetBuilding
     ///       AnimationBuilderKit.AddBody2D(root);
     ///       root.AddComponent&lt;SlimeView&gt;();
     ///   });
+    /// Still images: ImportStaticSprite + AddStaticVisual (world) or Image.sprite (UI).
+    /// Art that doesn't exist yet: AddPlaceholderVisual (a tinted square or circle) or PlaceholderSprite.
     /// </summary>
     public static class AnimationBuilderKit
     {
@@ -44,6 +47,30 @@ namespace Game.EditorTools.AssetBuilding
         /// stay put while frames change. Throws if the file does not exist.
         /// </summary>
         public static AsepriteImporter ImportAseprite(string path, int pixelsPerUnit = DefaultPixelsPerUnit)
+        {
+            return Configure(path, pixelsPerUnit, animated: true, SpriteAlignment.BottomCenter);
+        }
+
+        /// <summary>
+        /// Imports a single-image .aseprite file (logo, UI frame, background, prop: no tags, one frame)
+        /// with the same pixel-art settings and returns its Sprite. Use pivot Center for UI images and
+        /// BottomCenter for things standing in the world. Throws if the file does not exist.
+        /// </summary>
+        public static Sprite ImportStaticSprite(string path, SpriteAlignment pivot = SpriteAlignment.Center,
+            int pixelsPerUnit = DefaultPixelsPerUnit)
+        {
+            Configure(path, pixelsPerUnit, animated: false, pivot);
+            return LoadSprite(path);
+        }
+
+        /// <summary>The first sprite in an imported art file (the whole image of a static sprite).</summary>
+        public static Sprite LoadSprite(string path)
+        {
+            return AssetDatabase.LoadAllAssetsAtPath(path).OfType<Sprite>().FirstOrDefault()
+                ?? throw new InvalidOperationException($"{path} has no sprite. Import it first; the file needs a drawn frame.");
+        }
+
+        static AsepriteImporter Configure(string path, int pixelsPerUnit, bool animated, SpriteAlignment pivot)
         {
             if (!File.Exists(path))
                 throw new FileNotFoundException($"Art file not found: {path}. The owner adds the .aseprite file.");
@@ -61,13 +88,13 @@ namespace Game.EditorTools.AssetBuilding
 
             Set(importer.importMode, FileImportModes.AnimatedSprite, v => importer.importMode = v);
             Set(importer.layerImportMode, LayerImportModes.MergeFrame, v => importer.layerImportMode = v);
-            Set(importer.generateAnimationClips, true, v => importer.generateAnimationClips = v);
-            Set(importer.generateModelPrefab, true, v => importer.generateModelPrefab = v);
+            Set(importer.generateAnimationClips, animated, v => importer.generateAnimationClips = v);
+            Set(importer.generateModelPrefab, animated, v => importer.generateModelPrefab = v);
             Set(importer.spritePixelsPerUnit, (float)pixelsPerUnit, v => importer.spritePixelsPerUnit = v);
             Set(importer.filterMode, FilterMode.Point, v => importer.filterMode = v);
             Set(importer.mipmapEnabled, false, v => importer.mipmapEnabled = v);
             Set(importer.pivotSpace, PivotSpaces.Canvas, v => importer.pivotSpace = v);
-            Set(importer.pivotAlignment, SpriteAlignment.BottomCenter, v => importer.pivotAlignment = v);
+            Set(importer.pivotAlignment, pivot, v => importer.pivotAlignment = v);
 
             var platform = importer.GetImporterPlatformSettings(EditorUserBuildSettings.activeBuildTarget);
             if (platform.textureCompression != TextureImporterCompression.Uncompressed)
@@ -83,6 +110,8 @@ namespace Game.EditorTools.AssetBuilding
 
             if (changed)
             {
+                // Some importer properties don't mark it dirty, and SaveAndReimport skips a clean importer.
+                EditorUtility.SetDirty(importer);
                 importer.SaveAndReimport();
                 Debug.Log($"[AssetBuilder] Import settings set for {path}.");
             }
@@ -328,13 +357,90 @@ namespace Game.EditorTools.AssetBuilding
             body.interpolation = RigidbodyInterpolation2D.Interpolate;
             var box = root.AddComponent<BoxCollider2D>();
             box.isTrigger = isTrigger;
-            var sprite = root.GetComponentInChildren<SpriteRenderer>()?.sprite;
-            if (sprite != null)
+            var renderer = root.GetComponentInChildren<SpriteRenderer>();
+            if (renderer != null && renderer.sprite != null)
             {
-                box.size = sprite.bounds.size;
-                box.offset = sprite.bounds.center;
+                var bounds = renderer.sprite.bounds;
+                var scale = renderer.transform.lossyScale;
+                box.size = new Vector2(bounds.size.x * Mathf.Abs(scale.x), bounds.size.y * Mathf.Abs(scale.y));
+                box.offset = root.transform.InverseTransformPoint(renderer.transform.TransformPoint(bounds.center));
             }
             return body;
+        }
+
+        /// <summary>
+        /// A still image as a child named "Visual" with a SpriteRenderer (props, pickups that don't animate).
+        /// Import the art with ImportStaticSprite(path, SpriteAlignment.BottomCenter) first.
+        /// </summary>
+        public static SpriteRenderer AddStaticVisual(GameObject root, Sprite sprite, int sortingOrder = 0)
+        {
+            var visual = new GameObject("Visual");
+            visual.transform.SetParent(root.transform, false);
+            var renderer = visual.AddComponent<SpriteRenderer>();
+            renderer.sprite = sprite;
+            renderer.sortingOrder = sortingOrder;
+            return renderer;
+        }
+
+        // ---------------------------------------------------------------- placeholders
+
+        public enum PlaceholderShape { Square, Circle }
+
+        public const string PlaceholderFolder = "Assets/Art/Placeholders";
+
+        /// <summary>
+        /// Stand-in art for an element whose drawing doesn't exist yet ("Needs art" in the spec): a colored
+        /// square or circle of <paramref name="sizeInUnits"/> as a child named "Visual", standing on the
+        /// root's position like real art does. Replace it later by rebuilding with AddVisual/AddStaticVisual.
+        /// </summary>
+        public static SpriteRenderer AddPlaceholderVisual(GameObject root, PlaceholderShape shape, Color color,
+            Vector2 sizeInUnits, int sortingOrder = 0)
+        {
+            var renderer = AddStaticVisual(root, PlaceholderSprite(shape), sortingOrder);
+            renderer.gameObject.name = "Visual";
+            renderer.color = color;
+            renderer.transform.localScale = new Vector3(sizeInUnits.x, sizeInUnits.y, 1f);
+            return renderer;
+        }
+
+        /// <summary>
+        /// A white 16x16 square or circle sprite (1 unit, pivot at the bottom center), created once under
+        /// Assets/Art/Placeholders by Unity itself. Tint it with SpriteRenderer.color or Image.color.
+        /// </summary>
+        public static Sprite PlaceholderSprite(PlaceholderShape shape)
+        {
+            var path = $"{PlaceholderFolder}/{shape}.png";
+            if (!File.Exists(path))
+            {
+                EnsureFolder(PlaceholderFolder);
+                const int size = DefaultPixelsPerUnit;
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                for (var y = 0; y < size; y++)
+                for (var x = 0; x < size; x++)
+                {
+                    var dx = x + 0.5f - size / 2f;
+                    var dy = y + 0.5f - size / 2f;
+                    var inside = shape == PlaceholderShape.Square || dx * dx + dy * dy <= size * size / 4f;
+                    texture.SetPixel(x, y, inside ? Color.white : Color.clear);
+                }
+                File.WriteAllBytes(path, texture.EncodeToPNG());
+                Object.DestroyImmediate(texture);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.spritePixelsPerUnit = DefaultPixelsPerUnit;
+                importer.filterMode = FilterMode.Point;
+                importer.mipmapEnabled = false;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                var settings = new TextureImporterSettings();
+                importer.ReadTextureSettings(settings);
+                settings.spriteAlignment = (int)SpriteAlignment.BottomCenter;
+                importer.SetTextureSettings(settings);
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path)
+                ?? throw new InvalidOperationException($"Could not load placeholder sprite {path}");
         }
 
         // ---------------------------------------------------------------- effects
