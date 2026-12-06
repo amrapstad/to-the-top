@@ -1,0 +1,56 @@
+name: Split big ideas into parts
+
+# An idea too big for one PR gets a spec with a proposed split (label `needs-split`). The owner
+# comments /split: this creates the child issues (scripts/epic.py). When a part is merged (its
+# issue closes), the parts waiting for it are unblocked and get their spec, and the epic closes
+# once every part is done.
+
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [closed]
+
+concurrency:
+  # One epic change at a time per repo: unblocking reads several issues.
+  group: epic
+  cancel-in-progress: false
+
+jobs:
+  split:
+    if: >-
+      github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/split') &&
+      github.event.comment.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      actions: write          # starts refine.yml for the parts that can begin now
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - name: Create the parts
+        run: python3 scripts/epic.py split "${{ github.event.issue.number }}"
+
+  closed:
+    # A part's PR was merged (or any issue closed): unblock what waited for it.
+    if: github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - name: Unblock waiting parts, close finished epics
+        run: python3 scripts/epic.py closed "${{ github.event.issue.number }}"

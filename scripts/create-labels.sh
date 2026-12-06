@@ -4,6 +4,9 @@ set -euo pipefail
 gh label create idea           --color "c5def5" --description "Rough idea, Claude will write a spec" --force
 gh label create refining       --color "fbca04" --description "Claude is writing the spec" --force
 gh label create needs-approval --color "d93f0b" --description "Spec ready: your turn" --force
+gh label create needs-split    --color "d93f0b" --description "Too big for one PR: review the proposed split, then /split" --force
+gh label create epic           --color "3e4b9e" --description "Split into parts; closes when all parts are done" --force
+gh label create blocked        --color "bfdadc" --description "A part waiting for another part to be merged" --force
 gh label create approved       --color "0e8a16" --description "You approved the spec" --force
 gh label create art-generating --color "fbca04" --description "Claude is generating the art" --force
 gh label create art-review     --color "d93f0b" --description "Generated art ready: your turn" --force

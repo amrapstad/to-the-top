@@ -25,6 +25,8 @@ deployed automatically.
 
 Three places do the work, and you approve twice: once for the **spec**, once for the **merge**.
 When an idea asks for generated art, there is a third approval in between: the **art**.
+An idea too big for one PR is first **split** into parts (you approve the split), and each part
+then goes through this flow on its own.
 
 ```mermaid
 flowchart LR
@@ -48,6 +50,7 @@ flowchart LR
         K[Serve the new build]
     end
     A --> B --> D --> E --> F --> G --> H --> J --> K
+    B -. "Size L: /split into parts" .-> B
     D -. "Visuals: Generate art" .-> AR --> R --> E
     R -. "/art-retry" .-> AR
 ```
@@ -91,11 +94,12 @@ Assets/
   unity-guides/        Unity's official guidance the agents read (UGS, 2D physics, UI)
 .github/
   ISSUE_TEMPLATE/idea.yml   the "Idea" issue form
-  workflows/                refine, art, plan, pr-summary, claude (@claude), deploy
+  workflows/                refine, epic (split), art, plan, pr-summary, claude (@claude), deploy
 scripts/
   create-labels.sh          creates the pipeline labels (run once)
   patch-notes-input.sh      collects changes since the last build for the patch notes
   art-info.py               reads .aseprite art attached to issues or generated on a branch (size, tags)
+  epic.py                   splits a big idea into part issues, unblocks parts, closes finished epics
   pixelart.py               pixel-art library for generated art: drawing, .aseprite writer, previews
 art-src/
   style.json                palette and style rules every generated asset follows (edit freely)
@@ -128,6 +132,10 @@ stateDiagram-v2
     [*] --> idea: You open an Idea issue
     idea --> refining: refine.yml starts
     refining --> needs_approval: Claude posts the spec
+    refining --> needs_split: Spec is Size L and proposes parts
+    needs_split --> refining: You comment changes, then /refine
+    needs_split --> epic: You comment /split (part issues are created)
+    epic --> [*]: Closes by itself when every part is done
     needs_approval --> refining: You comment changes, then /refine
     needs_approval --> approved: You add the label
     approved --> planning: plan.yml starts (no art to generate)
@@ -149,6 +157,9 @@ stateDiagram-v2
 | `idea` | Rough idea, waiting for a spec | Claude |
 | `refining` | Claude is writing the spec | Claude |
 | `needs-approval` | Spec is ready | **You** |
+| `needs-split` | Too big for one PR: the spec proposes parts | **You** |
+| `epic` | Split into part issues; closes by itself when they're all done | nobody (the parts move) |
+| `blocked` | A part waiting for another part to be merged; it gets its spec then | the other part |
 | `approved` | You approved the spec | Claude |
 | `art-generating` | Claude is drawing the spec's art (only when the spec has **Art to generate**) | Claude |
 | `art-review` | Generated art is ready | **You** |
@@ -160,7 +171,11 @@ stateDiagram-v2
 | `needs-human` | The pipeline got stuck | **You** |
 
 Only one issue is ever `in-progress`. While it is, you can keep writing and approving ideas; they
-queue as `backlog` and run one at a time, oldest first.
+queue as `backlog` and run one at a time, oldest first. A part of a split idea is skipped while a
+part it depends on isn't merged yet.
+
+Each part of a split idea is an ordinary issue that goes through the same lifecycle: it starts at
+`refining` (when it's created, or when it's unblocked) instead of `idea`.
 
 ### Stage by stage
 
@@ -183,6 +198,40 @@ see every choice before approving (see [Choosing visuals](#choosing-visuals)):
 
 When there are **Generate** rows, the spec also has an **Art to generate** section with one brief
 per asset: file path, size in pixels, tags (name, frame count, loops or once) and the look.
+
+**Size** decides what comes next. S or M (one PR of up to about 8 small subtasks) goes to
+approval. **L** means too big for one PR: the spec then describes the whole feature at design
+level and proposes a **split** into parts instead (see 1b). Comment "don't split" and `/refine` if
+you want it as one issue anyway.
+
+**1b. Split (`epic.yml` and `scripts/epic.py`, only for Size L).** The spec ends with two extra
+sections, and the issue gets `needs-split`:
+
+- **Shared contracts:** the names every part must agree on: Core classes with their public
+  members and events, interfaces, layers, Animator parameters, scene names, folders.
+- **Split:** 2–8 parts in build order, each one PR you can playtest, with what each depends on.
+
+You comment `/split`. The workflow creates one issue per part, labels the parent `epic`, and starts
+the spec of every part without a dependency. Parts that need another part's code get `blocked`.
+When a part's PR is merged, its issue closes, and every part that was waiting only for it is
+unblocked and gets its spec. The epic closes by itself once every part is done.
+
+How the agents know the parts belong together: nothing is remembered between runs, so it's all
+stored on GitHub and re-read every time.
+
+| Where | What | Read by |
+|---|---|---|
+| Hidden markers at the top of each part's body: `<!-- epic: 20 -->`, `<!-- depends-on: 21 -->` | Which epic it belongs to, which parts must be merged first | All workflows and the orchestrator |
+| The epic's spec comment | The overall design, the Shared contracts, the split | Spec and plan for every part |
+| The epic's "Split into N parts" comment (`<!-- epic-children -->`) | Which issue each part became | Unblocking, closing the epic, status in later specs |
+| GitHub sub-issues | The parent/child view and progress bar | You |
+| `main` | The code of every merged part | Specs and plans of later parts |
+
+A part's spec reads the epic's spec and contracts and the code already merged, so it's planned
+against real code, not guesses. If the merged code differs from a contract (say `Health` became
+`HitPoints`), the code wins, and the part's spec lists it under **Contract changes** so later parts
+follow the real names. The local model only learns that its issue is part of a bigger feature: its
+plan already contains the exact names, and the rest would only fill its small context window.
 
 **2. Approval (you).** Read the spec. Add the label `approved` to accept it, or comment what to
 change and then comment `/refine` for a new version.
@@ -222,7 +271,9 @@ prefabs, drawing "Needs art" files, polish) goes into `manual_steps` for you. Th
 `~/agent-kit/orchestrator/orchestrator.py` every 10 minutes. A run is skipped (not failed) if
 Docker Desktop or Ollama isn't running. When it finds work:
 
-1. Labels the oldest `backlog` issue `in-progress` and reads its latest spec and plan.
+1. Labels the oldest `backlog` issue `in-progress` and reads its latest spec and plan. A part of a
+   split idea is skipped while a part it depends on isn't merged, because the agent branches from
+   `main` and would miss that code.
 2. Resets the agent clone to a fresh `agent/issue-N` branch off `main`.
 3. For each subtask, writes a task file (project rules + spec + the one subtask + its guides +
    its planned test cases + rules for the run) and runs the **local model** in a sandboxed Docker container that can only
@@ -306,7 +357,8 @@ flowchart LR
 **5. PR summary (`pr-summary.yml`, Claude on GitHub).** Starts when a PR from an `agent/` branch in
 this repo opens. Claude checks the diff against the spec and plan and rewrites the PR description:
 overview, what changed per subtask, decisions and why, **how to playtest in Unity**, and things to
-check, including anything Claude had to take over.
+check, including anything Claude had to take over. For a part of a split idea, the overview starts
+with "Part of #N" and which parts are done.
 
 **6. Review and merge (you).** Playtest, then merge, ask for a fix, or reject. See
 [How to use it](#how-to-use-it).
@@ -326,6 +378,7 @@ check, including anything Claude had to take over.
 | Rail | Protects against |
 |---|---|
 | Spec and plan workflows only start for the repo owner | Strangers' issues spending your Claude quota (the repo is public) |
+| `/split` only works for the owner and creates at most 8 parts; parts only unblock when their dependencies were closed as completed | A runaway split, or a rejected part releasing the parts built on it |
 | PR summary only runs for this repo's own `agent/` branches | PRs from forks starting it |
 | Ruleset "Protect main": PRs only, no force-push, no deletion | Anything, including an agent, pushing straight to `main` |
 | `pre-push` hook in the agent clone | The orchestrator pushing anything but `agent/*` |
@@ -450,6 +503,8 @@ secret `DEPLOY_WEBHOOK_SECRET`.
    Pick **Visuals** (see [Choosing visuals](#choosing-visuals)); "Decide for me" is fine.
 2. **Wait for the spec** (a few minutes). You get a GitHub notification because the comment comes
    from the `github-actions` bot.
+   - **Labeled `needs-split`?** The idea is too big for one PR. Check the proposed parts and the
+     Shared contracts, then comment `/split`. See [Big ideas: splitting into parts](#big-ideas-splitting-into-parts).
 3. **Approve or refine.** Add the label `approved`, or comment what to change and then `/refine`.
    Check the Visuals table too: comment "make the splat drawn art" or "use a placeholder for the
    coin" and `/refine` to change a row.
@@ -495,8 +550,60 @@ Numbers and edge cases help most: "the multiplier caps at x4", "the combo breaks
 a hit at exactly 2 seconds still counts". They become acceptance criteria in the spec and exact
 test cases in the plan.
 
-If Claude marks a spec **Size: L**, it suggests a split; open the parts as separate ideas.
-Start new kinds of work with pure logic (Core plus tests) before Unity wiring and services.
+Big ideas are fine to write: if Claude marks a spec **Size: L**, it proposes a split into parts
+for you (next section). Start new kinds of work with pure logic (Core plus tests) before Unity
+wiring and services.
+
+### Big ideas: splitting into parts
+
+One PR should be something you can playtest in about 15 minutes: usually 3–8 subtasks. A bigger
+idea works worse as one issue: one failing subtask blocks all of it, late subtasks are planned
+against code that doesn't exist yet, the local model's context fills up, and a 40-file PR is hard
+to review. So a Size L idea is split into parts, each its own issue and PR.
+
+**What you see.** The spec ends with a split proposal and the issue is labeled `needs-split`:
+
+```
+Size: L. Too big for one PR. Proposed split:
+
+| # | Part                         | Scope                                    | Depends on |
+|---|------------------------------|------------------------------------------|------------|
+| 1 | Player health and damage     | Health model, damage, death event, tests | none       |
+| 2 | Player attack                | Attack input, hitbox, cooldown           | 1          |
+| 3 | Slime enemy                  | Hop AI, 2 HP, animations                 | 1          |
+| 4 | Death effects                | Green splat burst, slime removal         | 3          |
+
+Your turn: comment /split to create these issues, or comment changes and /refine.
+```
+
+Check two things: that the parts are each something you'd want to playtest on their own, and that
+the **Shared contracts** use names you're happy with (every part follows them). To change either,
+comment ("merge 4 into 3", "call it HitPoints") and `/refine`. When it's right, comment `/split`.
+
+**After `/split`**, the Issues tab looks like this:
+
+```
+○ Slime enemies with combat   #20              [epic]        0 of 4
+○ Player health and damage    #21  part of #20 [needs-approval]
+○ Player attack               #22  part of #20 [blocked]
+○ Slime enemy                 #23  part of #20 [blocked]
+○ Death effects               #24  part of #20 [blocked]
+```
+
+From here each part is a normal issue: approve its spec (and its art, if it generates any), skim its
+plan, review and merge its PR. Merging #21 unblocks #22 and #23, which get their specs within a
+minute; merging #23 unblocks #24. The epic closes when the last part is merged.
+
+**Tips:**
+- Parts without dependencies can be approved and built back to back. A chain of dependent parts
+  moves as fast as you merge their PRs: merge one, and the next can be specced right away.
+- To change the design midway, comment on the **epic** and `/refine` it: you get an updated epic spec
+  with new Shared contracts, which the parts that haven't got their spec yet follow. Merged parts
+  keep their code.
+- Art attached to the epic counts for all its parts.
+- Rejected a part's PR? Close its issue as **not planned** and the parts that depend on it stay
+  blocked (the epic gets a comment). Edit their `<!-- depends-on: ... -->` line or close them too.
+- Want a big idea as a single issue anyway? Comment "don't split" and `/refine`.
 
 ### Choosing visuals
 
@@ -616,6 +723,8 @@ imported as a single sprite.
 | Watch deploys on the server | `ssh root@game.amrap.tech 'cd /opt/to-the-top && docker compose logs -f deploy'` |
 | Fetch the latest build by hand | `ssh root@game.amrap.tech 'cd /opt/to-the-top && docker compose exec deploy /app/fetch.sh'` |
 | Pause the GitHub side | Actions tab → disable the workflows |
+| Split a Size L idea into parts | Comment `/split` on it (label `needs-split`) |
+| Change an epic's design midway | Comment what to change on the epic, then `/refine` |
 | Generated art: another round | Comment `/art-retry <what to change>` (or `/art-retry Name: ...` for one asset) |
 | Generated art: accept it | Add the label `art-approved` |
 | Rebuild a generated asset by hand | `python3 art-src/generators/<Name>.py` (project folder; writes the `.aseprite` and `art-src/previews/<Name>/`) |
@@ -679,6 +788,11 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 | Art stage: `needs-human` with "The art stage failed" | Claude's run hit an error or the usage limit, or the check found errors it couldn't fix (listed in the comment) | Comment `/art-retry` (with a hint if the check found something), or wait for the usage reset |
 | Previews don't show in the review comment | The images live on `art/issue-N`; the branch was deleted or the run didn't push | Comment `/art-retry` to regenerate |
 | `art-approved` answers "no generated art" | There's no `art/issue-N` branch yet | Add `approved` to the spec to start the art stage |
+| `/split` answers "already split" | The parts exist (listed in the epic's "Split into N parts" comment) | Change the design with `/refine` on the epic; edit or close parts directly |
+| "Could not read the split proposal" | The spec's split JSON is missing or invalid | Comment `/refine` for a new spec |
+| A part stays `blocked` after its dependency was merged | The dependency was closed as **not planned**, or another dependency is still open (the part has a comment saying which) | Merge the other part, or edit the `depends-on` line; then comment `/refine` on the part |
+| Laptop log: "waits for #N to be merged; skipped" | A part reached `backlog` before a part it depends on was merged | Merge #N; the part is picked up on the next run |
+| A part's spec uses different names than the code | The code changed after the epic was split | Expected: the code wins; check the part's **Contract changes**, or `/refine` the epic |
 | A subtask fails although the code looks right | A planned test case expects the wrong value (the agent is told never to change one) | Fix the case in the plan: comment the right value and add `approved` to re-plan |
 | Unity log: "another Unity instance is running" | The agent clone is open in the Editor | Close it; only ever open your own copy |
 | Issue stuck on `needs-human` after a reboot | The run was interrupted | Read the comment, remove `needs-human`, add `backlog` |

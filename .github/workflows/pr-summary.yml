@@ -44,6 +44,9 @@ jobs:
             The PR body says "Closes #N": read that issue with gh issue view N --comments
             (spec = latest "<!-- refined-spec -->" comment, plan = latest "<!-- agent-plan -->" comment).
             Read .agent/notes/issue-N.md for the implementer's reasoning.
+            If that issue's body starts with <!-- epic: P -->, it is one part of a bigger feature: run
+            gh issue view P --comments and start the Overview with "Part of #P (<P's title>)" and which
+            parts are done, from P's "<!-- epic-children -->" comment and the parts' states.
 
             Check the diff against the spec and plan yourself. Write body.md:
 
