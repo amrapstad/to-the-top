@@ -155,6 +155,10 @@ with a JSON block of **subtasks**. Each subtask:
 - touches 1 to 3 files (plus tests), in dependency order;
 - names exact paths, class names, method signatures and data shapes;
 - says which test must pass (`acceptance`);
+- spells out the test cases to write, with exact inputs and expected values (`tests`). Claude
+  works the expected values out from the spec, so the local model only has to turn them into
+  NUnit code. Without them, the local model's most common failure was correct code with wrong
+  expected values in its own tests;
 - lists up to 2 files from `.agent/unity-guides/` to read first (`guides`).
 
 New scenes become **builder subtasks** (see below). Other Editor work (changing existing scenes,
@@ -167,10 +171,12 @@ Docker Desktop or Ollama isn't running. When it finds work:
 1. Labels the oldest `backlog` issue `in-progress` and reads its latest spec and plan.
 2. Resets the agent clone to a fresh `agent/issue-N` branch off `main`.
 3. For each subtask, writes a task file (project rules + spec + the one subtask + its guides +
-   rules for the run) and runs the **local model** in a sandboxed Docker container that can only
+   its planned test cases + rules for the run) and runs the **local model** in a sandboxed Docker container that can only
    see the agent clone. Limit: 45 minutes.
 4. Runs Unity's EditMode tests in batch mode. On failure, the compiler errors and failing tests
-   go back to the local model for **one more try**.
+   go back to the local model for **one more try**. The retry tells it to check each failing test
+   against the spec first: fix the test if its expected value is wrong, fix the code if the code
+   is wrong, and leave working code alone. Planned test cases always count as right.
 5. Still failing? **Claude Code** takes over that subtask (file edits only, no shell), and Unity
    checks again.
 6. Still failing? It pushes the work in progress, labels the issue `needs-human`, and comments the
@@ -357,7 +363,8 @@ secret `DEPLOY_WEBHOOK_SECRET`.
    from the `github-actions` bot.
 3. **Approve or refine.** Add the label `approved`, or comment what to change and then `/refine`.
 4. **Skim the plan** when it's posted. Are the subtasks small? Are the manual steps ones you're
-   willing to do? If the plan is wrong: remove `backlog`, comment what's wrong, and add
+   willing to do? Do the planned `tests` expect what you want? A wrong expected value there is
+   copied into the code, so this is the cheapest place to catch it. If the plan is wrong: remove `backlog`, comment what's wrong, and add
    `approved` again to re-plan.
 5. **Let the laptop work.** Keep **Docker Desktop open**. Within 10 minutes the issue becomes
    `in-progress`. Follow it with `journalctl --user -u agent-orchestrator -f`.
@@ -390,6 +397,10 @@ Small, concrete ideas work best: the local model is small and the plan has to fi
 > ties go to the earlier score."
 >
 > **Too big:** "Add multiplayer and a shop."
+
+Numbers and edge cases help most: "the multiplier caps at x4", "the combo breaks after 2 seconds;
+a hit at exactly 2 seconds still counts". They become acceptance criteria in the spec and exact
+test cases in the plan.
 
 If Claude marks a spec **Size: L**, it suggests a split; open the parts as separate ideas.
 Start new kinds of work with pure logic (Core plus tests) before Unity wiring and services.
@@ -453,6 +464,7 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 | Laptop never picks up `backlog` issues | Docker Desktop or Ollama not running (runs are skipped), or the timer is off | Open Docker Desktop; `systemctl --user status ollama agent-orchestrator.timer` |
 | Agent chats but never edits files | Context too small, or the model fails tool calls | Check `ollama ps`; try another model (see Maintenance) |
 | Every subtask escalates to Claude | Subtasks too big or too slow for the local model | Ask for smaller subtasks when approving; raise `AGENT_TIMEOUT_MIN` |
+| A subtask fails although the code looks right | A planned test case expects the wrong value (the agent is told never to change one) | Fix the case in the plan: comment the right value and add `approved` to re-plan |
 | Unity log: "another Unity instance is running" | The agent clone is open in the Editor | Close it; only ever open your own copy |
 | Issue stuck on `needs-human` after a reboot | The run was interrupted | Read the comment, remove `needs-human`, add `backlog` |
 | Every GitHub call fails under systemd | A comment at the end of a line in the env file | Put comments on their own lines |

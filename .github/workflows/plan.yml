@@ -63,6 +63,12 @@ jobs:
               Builders only create scenes that don't exist yet. Changing existing scenes, prefabs,
               art and visual polish stay under manual_steps.
             - "acceptance" names the test(s) that must pass, or says "compiles" for wiring code.
+            - "tests" (code subtasks with tests) lists the test cases the implementer must write, one
+              string each: "TestName: setup/input -> exact expected result". Work every expected
+              value out from the spec yourself: the implementer copies them and is told never to
+              change one, because its usual failure is right code with wrong expected values.
+              Cover each acceptance criterion plus edge cases (boundaries such as "exactly at the
+              limit", empty/null/negative input, caps). 3-12 cases. [] for builder and wiring subtasks.
             - "guides" lists the files from .agent/unity-guides/ (see its README.md) the implementer
               must read first for that subtask: at most 2, only ones that apply, [] for plain logic.
             - Login, saves and leaderboards only through Unity Gaming Services packages, behind an
@@ -85,6 +91,9 @@ jobs:
                   "files": ["Assets/Scripts/Core/Example.cs", "Assets/Tests/EditMode/ExampleTests.cs"],
                   "instructions": "precise steps, signatures, edge cases",
                   "acceptance": "ExampleTests.Foo_DoesBar passes",
+                  "tests": ["Foo_DoesBar: new Example(2f), Foo(1) -> 3",
+                            "Foo_AtLimit_Clamps: new Example(2f), Foo(99) -> 10 (cap)",
+                            "Foo_Negative_Throws: Foo(-1) throws ArgumentOutOfRangeException"],
                   "guides": [".agent/unity-guides/ugs-authentication.md"]
                 },
                 {
@@ -96,6 +105,7 @@ jobs:
                   "outputs": ["Assets/Scenes/Example.unity"],
                   "instructions": "BuildSceneIfMissing(\"Assets/Scenes/Example.unity\", ...): camera, canvas, event system, ...",
                   "acceptance": "the scene is created and the tests still pass",
+                  "tests": [],
                   "guides": [".agent/unity-guides/ui-ugui.md"]
                 }
               ],
