@@ -25,3 +25,15 @@
 - Created `LoginModel` sealed class with injected `IAuthService` (throws ArgumentNullException on null). Initial state is Idle, ErrorMessage is "", PlayerName is null. `Changed` event raised after every state transition. `CanSubmit` is true except when Busy. `RunAsync` private method: validates username first, then password (full validation for sign-up; only null/empty check for sign-in), returns early on validation error WITHOUT calling the service. On success sets SignedIn with PlayerName; on failure sets Error with message from `AuthMessages.For`. Catches exceptions during service calls and maps to `AuthError.Unknown`. Busy-state double-submit returns immediately without touching the service (returns a non-awaited empty state).
 - Created `FakeAuthService` test helper implementing `IAuthService`: defaults to `NextResult = AuthResult.Ok("bob")`, supports async injection via `TaskCompletionSource<AuthResult> Pending`, tracks call counts and last-received params.
 - Created `LoginModelTests` with all 13 specified tests: initial state, success, busy/ignore, wrong password, name taken, no network, bad username (no service call), weak password (no service call), empty password (no service call), restore success, restore failure, Changed event raised.
+
+## Subtask 5: Add UgsAuthService
+- Created `UgsAuthService` (sealed class in Game.Services namespace) implementing `IAuthService`.
+- Uses `UnityServices.InitializeAsync()` once (guarded by `EnsureInitializedAsync` checking `State != Uninitialized`) before any operation.
+- SignUp/SignIn: checks if already signed in, calls `SignOut(true)` first to avoid state conflicts; then delegates to `SignUpWithUsernamePasswordAsync` / `SignInWithUsernamePasswordAsync`; returns `AuthResult.Ok(username)`.
+- TryRestoreSessionAsync: after initialization, checks `IsSignedIn` — if true returns `Ok(PlayerName)`, otherwise `Fail(NoNetwork, "No active session.")`. This avoids anonymous sign-in for username/password accounts (SDK limitation).
+- SignOut calls `SignOut(true)` to clear credentials so next launch won't auto-resume.
+- PlayerName strips the '#1234' suffix from Unity's display name format.
+- All calls wrapped in try/catch: `AuthenticationException` -> fail with error code/message; general `Exception` -> `AuthError.Unknown`.
+- Followed the guide strictly: no hallucinated APIs, correct method signatures (SignOut is sync void), clearCredentials=true for full sign-out.
+(Local model failed twice; Claude Code took over this subtask.)
+- Subtask 5 fix: CommonErrorCodes is in Unity.Services.Core (not .Authentication); removed the bad using static. Init now runs inside try, sign-in/up share RunAsync, and restore returns Fail(Unknown) when no cached session is signed in.
