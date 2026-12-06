@@ -4,8 +4,9 @@
   epic.py split PARENT     create the child issues from the parent's latest split proposal
                            (after the owner comments /split), link them as sub-issues, label
                            the ones that wait for others `blocked`, and start the spec of the rest
-  epic.py closed ISSUE     after ISSUE was closed: unblock children whose dependencies are now all
-                           done (and start their spec), and close the epic when all its parts are done
+  epic.py closed ISSUE     after ISSUE was closed: remove its pipeline status labels, unblock parts whose
+                           dependencies are now all done (and start their spec), and close the epic
+                           when all its parts are done
   epic.py links ISSUE      print the issue's links as JSON: {"epic": N or null, "depends_on": [...]}
   epic.py context ISSUE    print what the spec writer must know about the issue's place in an epic
                            (markdown): new idea, a part of epic P (with P's spec and its parts' status),
@@ -34,6 +35,12 @@ DEPENDS_RE = re.compile(r"<!--\s*depends-on:\s*([\d,\s#]*)-->")
 JSON_BLOCK = re.compile(r"```json\s*(\{.*?\})\s*```", re.S)
 VISUALS_RE = re.compile(r"###\s*Visuals\s*\n+\s*([^\n]+)")
 MAX_CHILDREN = 8
+MAX_DEPTH = 2          # epic -> parts -> (a too-big part split once more) -> parts; no deeper
+# Labels that say where an open issue is in the pipeline. A closed issue's state says it all, so
+# these are removed on close (`epic` stays: it says what kind of issue it was).
+STATUS_LABELS = ("idea", "refining", "needs-approval", "needs-split", "approved", "art-generating",
+                 "art-review", "art-approved", "planning", "backlog", "in-progress", "in-review",
+                 "needs-human", "blocked")
 
 
 # ---------------------------------------------------------------- gh helpers
@@ -80,6 +87,17 @@ def links(body: str) -> dict:
     deps = DEPENDS_RE.search(body or "")
     return {"epic": int(epic.group(1)) if epic else None,
             "depends_on": [int(d) for d in re.findall(r"\d+", deps.group(1))] if deps else []}
+
+
+def depth(number: int, body: str | None = None) -> int:
+    """0 for a top-level issue, 1 for a part of an epic, 2 for a part of a split part."""
+    level, seen = 0, {number}
+    epic = links(body if body is not None else issue(number, "body")["body"] or "")["epic"]
+    while epic and epic not in seen and level < 5:
+        level += 1
+        seen.add(epic)
+        epic = links(issue(epic, "body")["body"] or "")["epic"]
+    return level
 
 
 def latest(comments: list, marker: str) -> str | None:
@@ -137,6 +155,11 @@ def split(parent_number: int) -> None:
         comment(parent_number, "This issue was already split; its parts are listed above. To change the "
                                "design for the parts that haven't started, comment and `/refine`.")
         return
+    if depth(parent_number, parent.get("body") or "") >= MAX_DEPTH:
+        comment(parent_number, "This is already a part of a split part, so it can't be split again. Shrink "
+                               "its scope instead (comment what to leave out, then `/refine`), or approve it as "
+                               "one bigger PR.")
+        return
     spec = latest(parent["comments"], SPEC_MARKER) or ""
     if SPLIT_MARKER not in spec:
         comment(parent_number, "The latest spec doesn't propose a split, so there is nothing to `/split`.")
@@ -170,6 +193,8 @@ def split(parent_number: int) -> None:
                            "parts it depends on are merged. Each part is a normal issue: approve its spec, review its "
                            "PR. This issue closes by itself when every part is done.")
     edit_labels(parent_number, add=["epic"], remove=["needs-split", "needs-approval", "refining"])
+    # A split part keeps its own <!-- epic: --> and <!-- depends-on: --> markers: parts that depended on
+    # it now wait until all its new parts are done (it closes itself then, see close_epic_if_done).
     for child, number, deps in created:
         if not deps:
             start_spec(number)
@@ -188,7 +213,10 @@ def add_sub_issue(parent: int, child: int) -> None:
 
 # ---------------------------------------------------------------- closed
 def closed(number: int) -> None:
-    closed_issue = issue(number, "number,title,body,state,stateReason")
+    closed_issue = issue(number, "number,title,body,state,stateReason,labels")
+    stale = [l["name"] for l in closed_issue.get("labels") or [] if l["name"] in STATUS_LABELS]
+    if stale:
+        edit_labels(number, remove=stale)
     epic = links(closed_issue.get("body") or "")["epic"]
     if not done(number):
         if epic:
@@ -226,6 +254,9 @@ def close_epic_if_done(epic: int) -> None:
         return
     comment(epic, "All parts are done: " + ", ".join(f"#{p}" for p in parts) + ". Closing this epic.")
     gh("issue", "close", str(epic), "--reason", "completed")
+    # A close made with the workflow's token doesn't start workflows, so handle this close here: it
+    # unblocks parts that waited for this (split) part, and may finish the epic above it.
+    closed(epic)
 
 
 # ---------------------------------------------------------------- context for the spec writer
@@ -244,9 +275,27 @@ def parts_status(parent: dict) -> list:
     return rows
 
 
+def grandparent_spec(parent: dict) -> list:
+    """For a part of a split part: the top epic's spec too, whose contracts still apply."""
+    top = links(parent.get("body") or "")["epic"]
+    if not top:
+        return []
+    t = issue(top, "number,title,comments")
+    return ["", f"## The top epic's latest spec (#{top}: {t['title']}); its Shared contracts apply too", "",
+            latest(t["comments"], SPEC_MARKER) or "(no spec)"]
+
+
 def context(number: int) -> str:
     me = issue(number, "number,title,body,comments,labels")
     link = links(me.get("body") or "")
+    if latest(me["comments"], CHILDREN_MARKER):
+        return "\n".join([
+            f"# Issue #{number} is an EPIC that is already split into parts", "",
+            "Don't propose a new split and don't write the generate-art marker: the parts exist. Write an",
+            "updated epic spec: keep the split table as it is, and update **Shared contracts** with what the",
+            "owner asked for, listing what changed under a **Contract changes** heading. Parts that haven't",
+            "got their spec yet will follow it; parts already done keep their code.",
+            "", "## Parts", *parts_status(me)])
     if link["epic"]:
         parent = issue(link["epic"], "number,title,body,comments,labels")
         spec = latest(parent["comments"], SPEC_MARKER) or "(the parent has no spec)"
@@ -258,18 +307,14 @@ def context(number: int) -> str:
             "- Follow the epic spec's **Shared contracts** exactly (names, signatures, events, layers,",
             "  Animator parameters, folders). If the code on main already differs from a contract, the code",
             "  wins: say so under a **Contract changes** heading so later parts follow the real names.",
-            "- Never propose a split for a part. If it still looks too big, say so under Open questions.",
+            ("- If this part is still too big for one PR (Size L), you may propose a split exactly as for a new\n"
+             "  idea (Shared contracts that extend the epic's, and the split). Its parts can't be split again."
+             if depth(number, me.get("body") or "") < MAX_DEPTH else
+             "- Never propose a split: this is already a part of a split part. If it still looks too big, say\n"
+             "  so under Open questions and suggest what to leave out."),
             "- Put the line \"Part of #" + str(parent['number']) + ".\" right under the spec's heading.",
             "", "## Parts of the epic", *parts_status(parent),
-            "", f"## The epic's latest spec (#{parent['number']})", "", spec])
-    if latest(me["comments"], CHILDREN_MARKER):
-        return "\n".join([
-            f"# Issue #{number} is an EPIC that is already split into parts", "",
-            "Don't propose a new split and don't write the generate-art marker: the parts exist. Write an",
-            "updated epic spec: keep the split table as it is, and update **Shared contracts** with what the",
-            "owner asked for, listing what changed under a **Contract changes** heading. Parts that haven't",
-            "got their spec yet will follow it; parts already done keep their code.",
-            "", "## Parts", *parts_status(me)])
+            "", f"## The epic's latest spec (#{parent['number']})", "", spec, *grandparent_spec(parent)])
     return (f"# Issue #{number} is a new idea\n\nIf it is too big for one PR (Size L), propose a split as "
             "described in the prompt, unless the owner said not to split it.\n")
 

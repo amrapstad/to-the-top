@@ -131,8 +131,8 @@ jobs:
             than that, or several features the owner would want to playtest separately.
             **Open questions:** only what truly blocks; suggest a default answer for each
 
-            A NEW idea of Size L (and the owner hasn't said "don't split") gets a split instead of
-            being planned as one: the spec then describes the whole feature at the level of design
+            A NEW idea of Size L, or a part whose epic-context.md allows a split (and the owner hasn't
+            said "don't split"), gets a split instead of being planned as one: the spec then describes the whole feature at the level of design
             (Technical approach for the whole, no Art to generate section and no generate-art marker:
             the parts get their own specs, art and plans) and ends with these two sections:
 

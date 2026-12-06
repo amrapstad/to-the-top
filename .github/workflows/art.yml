@@ -214,10 +214,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
-            echo "The art stage failed in round ${{ steps.gate.outputs.round }}. See the [run log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+            echo "<!-- needs-human -->"
+            echo "### Needs you: the art stage failed (round ${{ steps.gate.outputs.round }})"
+            echo
+            echo "**What happened:** the art run stopped before the art was ready for review: Claude hit an error or the usage limit, or the automatic check found errors it couldn't fix (below, if any). [Run log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
             if [ -s check.md ]; then echo; cat check.md; fi
             echo
-            echo "Comment \`/art-retry\` (optionally with what to change) to try again."
+            echo "**What to do:** comment \`/art-retry\` to try again, with a hint if the check found something. If it was the usage limit, wait for the reset first."
           } > failed.md
           gh issue comment "$ISSUE" --body-file failed.md
           gh issue edit "$ISSUE" --add-label needs-human --remove-label art-generating

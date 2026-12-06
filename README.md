@@ -168,7 +168,26 @@ stateDiagram-v2
 | `backlog` | Planned, waiting for the laptop | Laptop |
 | `in-progress` | The local model is implementing it | Laptop |
 | `in-review` | PR is open with a summary | **You** |
-| `needs-human` | The pipeline got stuck | **You** |
+| `needs-human` | The pipeline got stuck; a "Needs you" comment says why and what to do | **You** |
+
+**Closed issues carry no status label.** When an issue closes (a merged PR closes it), `epic.yml`
+removes its status labels (`in-review`, `needs-human`, `backlog`, ...). GitHub's closed icon already
+says it's done, and a leftover `needs-human` on a closed issue would only confuse. `epic` stays, since
+it says what kind of issue it was.
+
+**Every `needs-human` comes with an explanation.** Whatever sets the label also posts a comment like:
+
+```
+### Needs you: subtask 5 (Add UgsAuthService) still fails
+What happened: Subtask 5 failed after the local model and Claude Code. Earlier subtasks are
+committed; the work so far is on branch agent/issue-15. Unity's errors: ...
+What to do: Fix it on the branch yourself and open the PR, or change the plan (...), or remove
+needs-human and add backlog to let the pipeline try again from scratch.
+```
+
+The reasons are: a subtask still fails, the run was interrupted (crash, reboot, sleep), the local
+agent couldn't start, the orchestrator hit an error, or the art stage failed. If you ever see
+`needs-human` without such a comment, that's a bug.
 
 Only one issue is ever `in-progress`. While it is, you can keep writing and approving ideas; they
 queue as `backlog` and run one at a time, oldest first. A part of a split idea is skipped while a
@@ -284,8 +303,8 @@ Docker Desktop or Ollama isn't running. When it finds work:
    is wrong, and leave working code alone. Planned test cases always count as right.
 5. Still failing? **Claude Code** takes over that subtask (file edits only, no shell), and Unity
    checks again.
-6. Still failing? It pushes the work in progress, labels the issue `needs-human`, and comments the
-   errors.
+6. Still failing? It pushes the work in progress, labels the issue `needs-human`, and posts a
+   "Needs you" comment with Unity's errors and your options.
 7. Otherwise it commits each subtask, pushes the branch, opens a PR with `Closes #N`, and labels
    the issue `in-review`.
 
@@ -605,6 +624,25 @@ minute; merging #23 unblocks #24. The epic closes when the last part is merged.
   blocked (the epic gets a comment). Edit their `<!-- depends-on: ... -->` line or close them too.
 - Want a big idea as a single issue anyway? Comment "don't split" and `/refine`.
 
+**A part that is still too big.** Every part already gets the normal plan with its own subtasks;
+that's expected. But if a part's spec comes out Size L as well, it can be split **once more**, the
+same way: it proposes parts (with Shared contracts that extend the epic's), it's labeled
+`needs-split`, and you comment `/split` on the part. The part then becomes a small epic itself:
+
+```
+Epic #20  Slime enemies with combat
+ ├─ #21  Player health and damage
+ ├─ #22  Slime enemy               [epic]   ← was too big, split again
+ │    ├─ #26  Slime model and hop timing
+ │    └─ #27  Slime view and animations   (depends on #26)
+ └─ #23  Death effects                      (depends on #22: waits for #26 and #27)
+```
+
+Parts that depended on the split part wait until all its new parts are merged; then it closes
+itself and they're unblocked. A part of a split part can't be split again: if that's still too
+big, the idea needs rethinking, not more levels. Shrink its scope ("leave X out, it becomes its own
+idea" and `/refine`), or approve it as one bigger PR.
+
 ### Choosing visuals
 
 The Idea form's **Visuals** field says where the look comes from:
@@ -788,6 +826,7 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 | Art stage: `needs-human` with "The art stage failed" | Claude's run hit an error or the usage limit, or the check found errors it couldn't fix (listed in the comment) | Comment `/art-retry` (with a hint if the check found something), or wait for the usage reset |
 | Previews don't show in the review comment | The images live on `art/issue-N`; the branch was deleted or the run didn't push | Comment `/art-retry` to regenerate |
 | `art-approved` answers "no generated art" | There's no `art/issue-N` branch yet | Add `approved` to the spec to start the art stage |
+| `/split` answers "can't be split again" | It's a part of a split part (two levels is the limit) | Shrink its scope (comment what to leave out, `/refine`), or approve it as one bigger PR |
 | `/split` answers "already split" | The parts exist (listed in the epic's "Split into N parts" comment) | Change the design with `/refine` on the epic; edit or close parts directly |
 | "Could not read the split proposal" | The spec's split JSON is missing or invalid | Comment `/refine` for a new spec |
 | A part stays `blocked` after its dependency was merged | The dependency was closed as **not planned**, or another dependency is still open (the part has a comment saying which) | Merge the other part, or edit the `depends-on` line; then comment `/refine` on the part |
@@ -795,7 +834,8 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 | A part's spec uses different names than the code | The code changed after the epic was split | Expected: the code wins; check the part's **Contract changes**, or `/refine` the epic |
 | A subtask fails although the code looks right | A planned test case expects the wrong value (the agent is told never to change one) | Fix the case in the plan: comment the right value and add `approved` to re-plan |
 | Unity log: "another Unity instance is running" | The agent clone is open in the Editor | Close it; only ever open your own copy |
-| Issue stuck on `needs-human` after a reboot | The run was interrupted | Read the comment, remove `needs-human`, add `backlog` |
+| Issue stuck on `needs-human` after a reboot | The run was interrupted | Read the "Needs you" comment, remove `needs-human`, add `backlog` |
+| `needs-human` right after a PR opened, no comment | Fixed: a run starting seconds after another saw GitHub's stale issue list and thought the issue was interrupted. The orchestrator now checks the issue itself first | Remove the label; closing the issue clears it too |
 | Every GitHub call fails under systemd | A comment at the end of a line in the env file | Put comments on their own lines |
 | Deploy: activation "Invalid Credential" | Wrong CI password, a social (Google) login, 2FA on, or a new-device email waiting | Check the CI Unity account; update the secrets; rerun |
 | Deploy: image "not found" | GameCI image version mismatch | Check `containerRegistryImageVersion` against Docker Hub's `unityci/editor` tags |
