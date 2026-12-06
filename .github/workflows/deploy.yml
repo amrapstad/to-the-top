@@ -93,13 +93,17 @@ jobs:
             ## Improvements and fixes
             Behaviour changes and bug fixes. Omit the section if empty.
             ## Under the hood
-            Systems/classes added (from "C# files added"), notable refactors, pipeline or tooling
-            changes (workflows, scripts). Short bullets with the class or file name.
+            Systems/classes added (from "C# files added"), notable refactors. Short bullets with the
+            class or file name.
+            ## Pipeline
+            PRs marked "Area: pipeline" change how the game is built (AI workflows, deploy, tooling),
+            not the game: one short bullet each here, and never mention them in Highlights, New
+            features or Improvements. Omit the section if there are none.
             ## Software and packages
             Unity packages added, updated or removed, with versions (from the manifest section).
             Write "No package changes." if there are none.
             ## Merged pull requests
-            One line each: "#N Title" with the PR link. Mark PRs from agent/ branches "(AI pipeline)".
+            One line each: "#N Title" with the PR link, marked "(game)" or "(pipeline)" from its Area.
 
             Keep it under 500 words, no preamble, start directly with "## Highlights".
 

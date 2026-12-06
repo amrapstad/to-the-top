@@ -1,0 +1,89 @@
+name: Split big ideas into parts
+
+# An idea too big for one PR gets a spec with a proposed split (label `needs-split`). The owner
+# comments /split: this creates the child issues (scripts/epic.py). A part that is still too big can
+# be split once more the same way. When a part is merged (its issue closes), the parts waiting for
+# it are unblocked and get their spec, and the epic closes once every part is done.
+# Every closed issue also loses its pipeline status labels (in-review, needs-human, ...).
+
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [closed]
+  pull_request:
+    types: [closed]
+
+concurrency:
+  # One epic change at a time per repo: unblocking reads several issues.
+  group: epic
+  cancel-in-progress: false
+
+jobs:
+  split:
+    if: >-
+      github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/split') &&
+      github.event.comment.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      actions: write          # starts refine.yml for the parts that can begin now
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - name: Create the parts
+        run: python3 scripts/epic.py split "${{ github.event.issue.number }}"
+
+  closed:
+    # Any issue closed (a merged PR closes its issue): clear its status labels and unblock what
+    # waited for it.
+    if: github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - name: Clear status labels, unblock waiting parts, close finished epics
+        run: python3 scripts/epic.py closed "${{ github.event.issue.number }}"
+
+  merged:
+    # Safety net: an agent PR (branch agent/issue-N in this repo) was merged but issue N is still
+    # open, because the PR description lost its "Closes #N". Close it and clean up like `closed`.
+    if: >-
+      github.event_name == 'pull_request' && github.event.pull_request.merged &&
+      startsWith(github.head_ref, 'agent/issue-') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HEAD: ${{ github.head_ref }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+      - name: Close the issue if the merge didn't
+        run: |
+          n="${HEAD#agent/issue-}"
+          case "$n" in ''|*[!0-9]*) echo "Not an issue branch: $HEAD"; exit 0 ;; esac
+          sleep 20     # give GitHub's own "Closes #N" handling time to close the issue first
+          python3 scripts/epic.py merged "$n" "$PR"

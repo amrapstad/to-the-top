@@ -1,6 +1,6 @@
 name: Idea
-description: A rough feature idea. Claude turns it into a spec for you to approve.
-labels: ["idea"]
+description: A rough game feature idea. Claude turns it into a spec for you to approve.
+labels: ["idea", "product"]
 body:
   - type: textarea
     id: idea

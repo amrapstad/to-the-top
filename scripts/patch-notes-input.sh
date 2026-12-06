@@ -33,7 +33,7 @@ if [[ ${#PRS[@]} -eq 0 ]]; then
   echo
 fi
 for n in "${PRS[@]}"; do
-  pr=$(gh pr view "$n" --json number,title,body,headRefName,author,url 2>/dev/null) || continue
+  pr=$(gh pr view "$n" --json number,title,body,headRefName,author,url,labels 2>/dev/null) || continue
   title=$(jq -r .title <<<"$pr")
   branch=$(jq -r .headRefName <<<"$pr")
   url=$(jq -r .url <<<"$pr")
@@ -43,6 +43,10 @@ for n in "${PRS[@]}"; do
   echo
   echo "- Link: $url"
   echo "- Branch: \`$branch\`$([[ $branch == agent/* ]] && echo ' (built by the AI pipeline)')"
+  # product = a change to the game; pipeline = a change to how it's built (not player-facing).
+  area=$(jq -r '[.labels[].name | select(. == "product" or . == "pipeline")][0] // empty' <<<"$pr")
+  [[ -z "$area" ]] && area=$([[ $branch == agent/* ]] && echo product || echo pipeline)
+  echo "- Area: $area$([[ $area == pipeline ]] && echo ' (how the game is built, not a game change)')"
   [[ -n "$issue" ]] && echo "- Closes issue #$issue: $(gh issue view "$issue" --json title -q .title 2>/dev/null || echo '?')"
   echo
   # The PR body: for agent PRs this is Claude's review summary (Overview, What changed, ...).

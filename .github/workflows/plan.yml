@@ -12,9 +12,12 @@ jobs:
   plan:
     # `approved` plans a spec without generated art; a spec with an "Art to generate" section goes to
     # the art stage (art.yml) first, and `art-approved` plans it once the owner accepts the art.
+    # Pipeline issues (label `pipeline`, from the Pipeline change form) never enter the game pipeline.
     if: >-
-      (github.event.label.name == 'approved' || github.event.label.name == 'art-approved') &&
-      github.event.sender.login == github.repository_owner
+      !contains(github.event.issue.labels.*.name, 'pipeline') && (
+        (github.event.label.name == 'approved' || github.event.label.name == 'art-approved') &&
+        github.event.sender.login == github.repository_owner
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -37,7 +40,11 @@ jobs:
           gh issue view "$ISSUE" --json comments \
             --jq '[.comments[] | select(.body | contains("<!-- refined-spec -->"))] | last | .body // ""' > spec.md
           if grep -q '<!-- generate-art -->' spec.md; then needs_art=true; else needs_art=false; fi
-          if [ "$LABEL" = approved ] && [ "$needs_art" = true ]; then
+          if grep -q '<!-- split-proposal -->' spec.md; then
+            gh issue comment "$ISSUE" --body "This spec proposes a split, so it isn't planned as one issue. Comment \`/split\` to create the parts, or comment \"don't split\" and \`/refine\` for a single spec."
+            gh issue edit "$ISSUE" --remove-label approved --remove-label art-approved
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          elif [ "$LABEL" = approved ] && [ "$needs_art" = true ]; then
             echo "The spec has art to generate: art.yml handles this issue first."
             echo "go=false" >> "$GITHUB_OUTPUT"
           elif [ "$LABEL" = art-approved ] && ! git ls-remote --exit-code --heads origin "art/issue-$ISSUE" >/dev/null; then
@@ -85,6 +92,10 @@ jobs:
             Read CLAUDE.md. Run: gh issue view ${{ github.event.issue.number }} --comments
             Use the LATEST comment containing "<!-- refined-spec -->" plus any later owner comments.
             Read the code the change touches.
+            If the issue body starts with <!-- epic: P -->, this issue is one part of a bigger feature:
+            run gh issue view P --comments and use the **Shared contracts** in P's latest spec (and any
+            **Contract changes** in this issue's spec) for every shared name and signature. Parts it
+            depends on are already merged; reuse their code instead of re-creating it.
 
             Rules for subtasks:
             - 1 to 3 files each (plus tests), in dependency order. Prefer more, smaller subtasks.

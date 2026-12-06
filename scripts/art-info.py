@@ -133,12 +133,17 @@ def parse(data: bytes) -> dict:
 
 
 # ---------------------------------------------------------------- issue scanning and reports
-def issue_urls(number: str) -> list:
+def issue_urls(number: str, follow_epic: int = 2) -> list:
+    """Attachment URLs in the issue's body and comments. For a part of a split idea (body starts
+    with <!-- epic: P -->), the art attached to the epic P (and to P's epic) counts too."""
     out = subprocess.run(["gh", "issue", "view", number, "--json", "body,comments"],
                          capture_output=True, text=True, check=True).stdout
     issue = json.loads(out)
     texts = [issue.get("body") or ""] + [c.get("body") or "" for c in issue.get("comments", [])]
     urls = []
+    epic = re.search(r"<!--\s*epic:\s*(\d+)\s*-->", issue.get("body") or "")
+    if follow_epic and epic:
+        urls += issue_urls(epic.group(1), follow_epic=follow_epic - 1)
     for text in texts:
         for url in ATTACHMENT.findall(text):
             url = url.rstrip(".,")

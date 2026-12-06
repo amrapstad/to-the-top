@@ -1,0 +1,24 @@
+name: Pipeline change
+description: A change to the AI pipeline, workflows, deploy or tooling (not the game). Not processed by the AI pipeline.
+title: "Pipeline: "
+labels: ["pipeline"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        For changes to how the game is **built**, not to the game itself: workflows, the laptop
+        orchestrator, the local model, builder kits, deploy, docs. These issues don't get a spec or
+        a plan from the pipeline; they're done with Claude Code on the laptop, on a `pipeline/...`
+        branch, in a PR titled "Pipeline: ...". For game features, use the **Idea** form.
+  - type: textarea
+    id: what
+    attributes:
+      label: What should change?
+      description: What's wrong or missing, and what you'd like instead.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What it gets in the way of, or what it would make possible.
