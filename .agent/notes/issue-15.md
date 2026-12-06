@@ -37,3 +37,31 @@
 - Followed the guide strictly: no hallucinated APIs, correct method signatures (SignOut is sync void), clearCredentials=true for full sign-out.
 (Local model failed twice; Claude Code took over this subtask.)
 - Subtask 5 fix: CommonErrorCodes is in Unity.Services.Core (not .Authentication); removed the bad using static. Init now runs inside try, sign-in/up share RunAsync, and restore returns Fail(Unknown) when no cached session is signed in.
+
+## Subtask 6: Add AuthServiceHolder, LoginScreen and SignOutButton
+### AuthServiceHolder.cs
+- Created `AuthServiceHolder` (static class in Game.Unity) as a service locator pattern.
+- `Current` property lazily instantiates `UgsAuthService` via null-coalescing (`_current ??= new UgsAuthService()`).
+- `Set(IAuthService)` allows test injection of fakes. Follows existing pattern from `MenuButton.cs` (uses `[SerializeField]`, MonoBehaviour-less static holder).
+
+### LoginScreen.cs
+- Created `LoginScreen : MonoBehaviour` (48 lines) that wires UI to `LoginModel`.
+- Five `[SerializeField] private` fields exactly as specified: `_usernameField`, `_passwordField`, `_signInButton`, `_createButton`, `_errorText`.
+- `Awake()`: instantiates `LoginModel(AuthServiceHolder.Current)`, subscribes to `_model.Changed += Refresh`, wires both buttons via `onClick.AddListener` calling `SignInAsync`/`SignUpAsync` with current field values.
+- `Start()`: calls `_ = _model.TryRestoreAsync()` to auto-resume session on launch.
+- `Refresh()`: updates both button interactivity via `CanSubmit`, sets error text color to `Color.red` (always, per spec), checks `SignedIn` state and loads MainMenu scene.
+- `OnDestroy()`: unsubscribes from `Changed` to prevent leaks.
+- Followed the UI guide: fully qualified `UnityEngine.UI` types, `[SerializeField]` for inspector wiring, event-based callbacks via delegates.
+
+### SignOutButton.cs
+- Created `SignOutButton : MonoBehaviour` (26 lines) for the MainMenu scene.
+- One optional `[SerializeField] private Text _nameLabel` (may be null).
+- `Start()`: displays "Signed in as <name>" if label present, guarded with null check per the guide's advice on serialized refs.
+- `SignOut()` public method: calls `AuthServiceHolder.Current.SignOut()` then reloads Login scene via `SceneManager.LoadScene`.
+- No `[RequireComponent]` needed since text display is optional.
+
+### Design decisions
+- All three files use namespace `Game.Unity`, matching existing `MenuButton.cs` and `SceneLoader.cs`.
+- No `.meta` or Unity scene/prefab files were created (per rules). Scene structure must be built via SceneBuilders later.
+- `_nameLabel` is nullable in SignOutButton to allow the button to exist without a label for simpler wiring.
+
