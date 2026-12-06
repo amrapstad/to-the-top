@@ -10,7 +10,11 @@ concurrency:
 
 jobs:
   plan:
-    if: github.event.label.name == 'approved' && github.event.sender.login == github.repository_owner
+    # `approved` plans a spec without generated art; a spec with an "Art to generate" section goes to
+    # the art stage (art.yml) first, and `art-approved` plans it once the owner accepts the art.
+    if: >-
+      (github.event.label.name == 'approved' || github.event.label.name == 'art-approved') &&
+      github.event.sender.login == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -23,20 +27,48 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 1
+          fetch-depth: 0
+
+      - name: Art stage first?
+        id: gate
+        env:
+          LABEL: ${{ github.event.label.name }}
+        run: |
+          gh issue view "$ISSUE" --json comments \
+            --jq '[.comments[] | select(.body | contains("<!-- refined-spec -->"))] | last | .body // ""' > spec.md
+          if grep -q '<!-- generate-art -->' spec.md; then needs_art=true; else needs_art=false; fi
+          if [ "$LABEL" = approved ] && [ "$needs_art" = true ]; then
+            echo "The spec has art to generate: art.yml handles this issue first."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          elif [ "$LABEL" = art-approved ] && ! git ls-remote --exit-code --heads origin "art/issue-$ISSUE" >/dev/null; then
+            gh issue comment "$ISSUE" --body "There is no generated art for this issue yet (no branch \`art/issue-$ISSUE\`), so there is nothing to approve. Add \`approved\` to the spec to start the art stage."
+            gh issue edit "$ISSUE" --remove-label art-approved
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Mark as planning
-        run: gh issue edit "$ISSUE" --add-label planning --remove-label needs-approval
+        if: steps.gate.outputs.go == 'true'
+        run: gh issue edit "$ISSUE" --add-label planning --remove-label needs-approval --remove-label art-review
 
-      - name: Inspect attached art
-        # Reads the .aseprite files (usually zipped) attached to the issue, so Claude sees their
-        # size and tags without needing download or shell access itself.
+      - name: Inspect attached and generated art
+        if: steps.gate.outputs.go == 'true'
+        # Reads the .aseprite files attached to the issue (usually zipped) and those generated on the
+        # art/issue-N branch, so Claude sees their size and tags without download or shell access itself.
         run: |
           python3 scripts/art-info.py --issue "$ISSUE" > art-info.md 2>&1 \
             || echo "Art check failed (see the step log)." >> art-info.md
+          if git ls-remote --exit-code --heads origin "art/issue-$ISSUE" >/dev/null; then
+            git fetch -q origin "art/issue-$ISSUE:refs/remotes/origin/art/issue-$ISSUE"
+            echo >> art-info.md
+            python3 scripts/art-info.py --branch "origin/art/issue-$ISSUE" >> art-info.md 2>&1 \
+              || echo "Generated art check failed (see the step log)." >> art-info.md
+          fi
           cat art-info.md
 
       - name: Claude writes the plan
+        if: steps.gate.outputs.go == 'true'
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -82,8 +114,13 @@ jobs:
               acceptance, so a missing tag fails clearly. Put it after the subtasks that add the
               MonoBehaviours it attaches; those scripts trigger animations by the parameter names
               you choose (e.g. animator.SetTrigger("Hop")), so spell the names out in both subtasks.
-              Nothing in the pipeline draws art: when the art file doesn't exist, add a manual step
-              asking the owner for it (with the tags needed) instead of an asset builder.
+              Still images (no tags) use ImportStaticSprite: AddStaticVisual for world objects, or set a
+              UI Image's sprite in a scene builder.
+            - Follow the spec's Visuals table: Built-in UI and Built-in tools rows go in scene builders
+              (and BuildBurstEffectIfMissing for particle effects); Your art and Generate rows use the
+              .aseprite file; Needs art rows use AddPlaceholderVisual (prefabs) or PlaceholderSprite
+              with a color (UI), plus a manual step naming the file and tags the owner should draw.
+              The plan never draws art itself.
             - Changing existing scenes, prefabs, controllers or art, and visual polish, stay under
               manual_steps.
             - Attached art: art-info.md lists the .aseprite files attached to the issue (URL, file
@@ -92,6 +129,10 @@ jobs:
               the spec's Assets/Art/... path}. The orchestrator stores these files before the first
               subtask, so asset builders can use those paths and the tags listed in art-info.md.
               Use [] when nothing is attached. Never invent a URL.
+            - Generated art: when art-info.md has a "Generated art" section (art the owner approved in
+              the art stage), add one entry per file to the same "art" list: {"branch": the Branch line
+              (art/issue-N), "path": the file's Assets/Art/... path}. If the owner also attached a file
+              with the same name, use the attachment instead of the generated file.
             - "acceptance" names the test(s) that must pass, or says "compiles" for wiring code.
             - "tests" (code subtasks with tests) lists the test cases the implementer must write, one
               string each: "TestName: setup/input -> exact expected result". Work every expected
@@ -152,10 +193,14 @@ jobs:
                 }
               ],
               "art": [{"url": "https://github.com/user-attachments/files/123/Slime.zip",
-                       "file": "Slime.aseprite", "path": "Assets/Art/Enemies/Slime.aseprite"}],
+                       "file": "Slime.aseprite", "path": "Assets/Art/Enemies/Slime.aseprite"},
+                      {"branch": "art/issue-14", "path": "Assets/Art/Pickups/Coin.aseprite"}],
               "manual_steps": ["Editor work for the owner, or empty"]
             }
             ```
 
       - name: Queue it
-        run: gh issue edit "$ISSUE" --add-label backlog --remove-label planning --remove-label approved
+        if: steps.gate.outputs.go == 'true'
+        run: >-
+          gh issue edit "$ISSUE" --add-label backlog --remove-label planning --remove-label approved
+          --remove-label art-approved

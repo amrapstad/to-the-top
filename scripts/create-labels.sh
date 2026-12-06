@@ -5,6 +5,9 @@ gh label create idea           --color "c5def5" --description "Rough idea, Claud
 gh label create refining       --color "fbca04" --description "Claude is writing the spec" --force
 gh label create needs-approval --color "d93f0b" --description "Spec ready: your turn" --force
 gh label create approved       --color "0e8a16" --description "You approved the spec" --force
+gh label create art-generating --color "fbca04" --description "Claude is generating the art" --force
+gh label create art-review     --color "d93f0b" --description "Generated art ready: your turn" --force
+gh label create art-approved   --color "0e8a16" --description "You approved the generated art" --force
 gh label create planning       --color "fbca04" --description "Claude is planning subtasks" --force
 gh label create backlog        --color "5319e7" --description "Planned, waiting for the laptop" --force
 gh label create in-progress    --color "1d76db" --description "Local agent is implementing" --force

@@ -1,0 +1,223 @@
+name: Generate art for review
+
+# The art stage: runs between spec approval and planning when the spec has an "Art to generate"
+# section (Visuals = "Generate art"). Claude writes one generator script per asset with
+# scripts/pixelart.py, looks at the previews and improves them, then the owner reviews the result:
+# `/art-retry <feedback>` for another round, `art-approved` to hand the art to planning (plan.yml).
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+
+concurrency:
+  group: art-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  art:
+    # Only the repo owner starts it: by adding `approved` to a spec, or commenting "/art-retry".
+    if: >-
+      (github.event_name == 'issues' && github.event.label.name == 'approved' &&
+       github.event.sender.login == github.repository_owner) ||
+      (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+       startsWith(github.event.comment.body, '/art-retry') &&
+       github.event.comment.user.login == github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      issues: write
+      id-token: write
+    env:
+      ISSUE: ${{ github.event.issue.number }}
+      BRANCH: art/issue-${{ github.event.issue.number }}
+    steps:
+      # No stored git credentials: Claude runs Python in this job, and only the push step below
+      # gets the token.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Does the spec have art to generate?
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          gh issue view "$ISSUE" --json comments \
+            --jq '[.comments[] | select(.body | contains("<!-- refined-spec -->"))] | last | .body // ""' > spec.md
+          labels=$(gh issue view "$ISSUE" --json labels --jq '[.labels[].name] | join(" ")')
+          if [ "$EVENT" = issue_comment ] && ! printf ' %s ' "$labels" | grep -qE ' (art-review|needs-human) '; then
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            gh issue comment "$ISSUE" --body "\`/art-retry\` works while the art is waiting for your review (label \`art-review\`) or after a failed art run. This issue is past that stage (labels: ${labels:-none})."
+          elif grep -q '<!-- generate-art -->' spec.md; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            rounds=$(gh issue view "$ISSUE" --json comments \
+              --jq '[.comments[] | select(.body | contains("<!-- art-review -->"))] | length')
+            echo "round=$((rounds + 1))" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "No art to generate in the latest spec."
+            if [ "$EVENT" = issue_comment ]; then
+              gh issue comment "$ISSUE" --body "The latest spec has no **Art to generate** section, so there is nothing to retry. To generate art, ask for it in a comment (e.g. \"generate the slime art\") and comment \`/refine\`."
+            fi
+          fi
+
+      - name: Mark as generating art
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh issue edit "$ISSUE" --add-label art-generating --remove-label approved
+          --remove-label needs-approval --remove-label art-review --remove-label needs-human
+
+      - name: Collect the issue and the feedback
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          COMMENT: ${{ github.event.comment.body }}
+          ROUND: ${{ steps.gate.outputs.round }}
+        run: |
+          gh issue view "$ISSUE" --comments > issue.md
+          {
+            echo "# Round $ROUND"
+            if [ "$EVENT" = issue_comment ]; then
+              echo "The owner reviewed the previous round and asked for changes:"
+              echo
+              printf '%s\n' "${COMMENT#/art-retry}"
+            else
+              echo "The owner approved the spec. Generate every asset in its Art to generate section."
+            fi
+          } > feedback.md
+          cat feedback.md
+
+      - name: Prepare the art branch
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          if git -c http.extraheader="$auth" ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            # Earlier rounds: keep their generators (Claude improves them) and bring in the latest main.
+            git -c http.extraheader="$auth" fetch -q origin "$BRANCH"
+            git checkout -q -B "$BRANCH" FETCH_HEAD
+            git merge -q --no-edit origin/main || { git merge --abort; echo "::error::$BRANCH conflicts with main"; exit 1; }
+          else
+            git checkout -q -b "$BRANCH"
+          fi
+
+      - name: Claude draws the art
+        if: steps.gate.outputs.go == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Opus judges pixel art better than Sonnet; set the repo variable ART_MODEL to change it.
+          claude_args: >-
+            --model ${{ vars.ART_MODEL || 'opus' }}
+            --max-turns 120
+            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(python3:*)"
+          prompt: |
+            You are the pixel artist for the Unity 2D game in this repository. You can't paint, so you
+            write code: one Python generator script per asset that places every pixel with
+            scripts/pixelart.py. You run it, LOOK at the preview it renders, and improve the script
+            until the art is good. The owner reviews your result before any game code uses it.
+
+            Read first:
+            - scripts/pixelart.py: the API is explained at the top (Sprite, Canvas, colors, save).
+            - art-src/style.json: the palette (use its color names) and the style rules. Follow them.
+            - issue.md: the issue with all comments. Use the LATEST comment containing
+              "<!-- refined-spec -->": its Visuals table and its **Art to generate** section, one brief
+              per asset (path, size, tags, look). Owner comments after the spec override it.
+            - feedback.md: what this round must do.
+            - art-src/generators/: existing generators show the house style. If art-src/issue-${{ github.event.issue.number }}.json
+              exists, an earlier round made this issue's art: start from those scripts.
+
+            The brief is fixed: same path, size in px, tag names, frame counts and loop/once for every
+            asset. The look is yours to get right. If the feedback names assets ("Slime: rounder"),
+            change only those and leave the other assets' files alone; otherwise apply it to all.
+
+            For each asset:
+            1. Write art-src/generators/<Name>.py, where <Name> is the asset's file name (Slime for
+               Assets/Art/Enemies/Slime.aseprite). Start it with the three import lines from the
+               example at the top of pixelart.py, and end with Sprite.save("<the brief's path>").
+               A brief with tag "still" is one image: use Sprite.still(canvas), no animation.
+            2. Run it: python3 art-src/generators/<Name>.py
+            3. Read art-src/previews/<Name>/sheet.png (one row per tag in order, frames left to right,
+               scaled up). Judge it as a strict art director: does the silhouette read at game size, is
+               it what the brief describes, are proportions and the ground line the same in every frame,
+               does the motion read (anticipation and squash before a jump, a clear hit flash, a
+               finished death), clean 1 px outline, light from the top-left, no stray pixels, palette
+               colors only.
+            4. Fix the script and run it again. Do at least two review passes per asset, at most six.
+
+            Then write art-src/issue-${{ github.event.issue.number }}.json listing every asset of this issue
+            (all of them, also ones you didn't change this round):
+            {"issue": ${{ github.event.issue.number }}, "assets": [{"name": "Slime",
+              "path": "Assets/Art/Enemies/Slime.aseprite", "generator": "art-src/generators/Slime.py",
+              "width": 16, "height": 24,
+              "tags": [{"name": "idle", "frames": 2, "loops": true}, {"name": "hop", "frames": 4, "loops": false}],
+              "notes": "2-3 sentences for the owner: what you drew and how it meets the brief; in a
+                        retry round, what you changed for the feedback."}]}
+            A still image has "tags": [].
+            Run: python3 scripts/pixelart.py check art-src/issue-${{ github.event.issue.number }}.json
+            and fix every ERROR it reports (warnings are worth fixing too).
+
+            Rules: write only under art-src/ and Assets/Art/ (only .aseprite there, never .meta files).
+            Don't touch other code. Don't install packages: pixelart.py uses only the standard library.
+
+      - name: Check the art
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -o pipefail
+          python3 scripts/pixelart.py check "art-src/issue-$ISSUE.json" | tee check.md
+          # Only art may be committed: .aseprite files under Assets/Art and the art-src folder.
+          git add -A -- Assets/Art art-src
+          stray=$(git diff --cached --name-only -- Assets/Art | grep -v '\.aseprite$' || true)
+          if [ -n "$stray" ]; then echo "::error::Not art: $stray"; exit 1; fi
+
+      - name: Commit and push
+        if: steps.gate.outputs.go == 'true'
+        id: push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROUND: ${{ steps.gate.outputs.round }}
+        run: |
+          git commit -q -m "#$ISSUE: generated art, round $ROUND" || echo "No changes in this round."
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" push -q origin "HEAD:refs/heads/$BRANCH"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Post the art for review
+        if: steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROUND: ${{ steps.gate.outputs.round }}
+          SHA: ${{ steps.push.outputs.sha }}
+        run: |
+          python3 scripts/pixelart.py comment "art-src/issue-$ISSUE.json" \
+            --repo "$GITHUB_REPOSITORY" --ref "$SHA" --round "$ROUND" > review.md
+          if grep -q 'warning:' check.md; then
+            { echo; echo "<details><summary>Automatic check</summary>"; echo; cat check.md; echo; echo "</details>"; } >> review.md
+          fi
+          gh issue comment "$ISSUE" --body-file review.md
+          gh issue edit "$ISSUE" --add-label art-review --remove-label art-generating
+
+      - name: Report a failed run
+        if: failure() && steps.gate.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "The art stage failed in round ${{ steps.gate.outputs.round }}. See the [run log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+            if [ -s check.md ]; then echo; cat check.md; fi
+            echo
+            echo "Comment \`/art-retry\` (optionally with what to change) to try again."
+          } > failed.md
+          gh issue comment "$ISSUE" --body-file failed.md
+          gh issue edit "$ISSUE" --add-label needs-human --remove-label art-generating

@@ -1,0 +1,31 @@
+{
+  "about": "Shared look for generated art. Generator scripts use these color names (pixelart.py). Edit freely: the next generated asset follows it.",
+  "pixels_per_unit": 16,
+  "palette": {
+    "night":      "#1a1c2c",
+    "plum":       "#5d275d",
+    "red":        "#b13e53",
+    "orange":     "#ef7d57",
+    "yellow":     "#ffcd75",
+    "lime":       "#a7f070",
+    "green":      "#38b764",
+    "teal":       "#257179",
+    "navy":       "#29366f",
+    "blue":       "#3b5dc9",
+    "sky":        "#41a6f6",
+    "cyan":       "#73eff7",
+    "white":      "#f4f4f4",
+    "light-grey": "#94b0c2",
+    "grey":       "#566c86",
+    "dark-grey":  "#333c57"
+  },
+  "rules": [
+    "Outline every sprite with a 1 px 'night' outline (Canvas.outline), no outline on particles and tiny effects.",
+    "Light comes from the top-left: shade the bottom-right edge one step darker, highlight the top-left with a lighter color.",
+    "Use only palette colors; at most 4-5 colors per sprite plus the outline.",
+    "Characters and enemies stand on the bottom row of the canvas (pivot is bottom center); keep the feet on that row unless the animation lifts them.",
+    "Keep proportions and position identical across frames; move only what the animation moves.",
+    "Readable silhouette at game size first, details second. No single stray pixels, no gradients, no anti-aliasing.",
+    "Sizes: small enemies and pickups 16x16 to 16x24, characters 16x32 to 24x32, effects 16x16 to 32x32."
+  ]
+}

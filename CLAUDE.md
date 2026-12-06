@@ -15,8 +15,11 @@ Players log in with username + password, have their own cloud save, and share on
 - `Assets/Editor/`            Editor-only tools, never in builds. Assembly: `Game.EditorTools`
   (namespace `Game.EditorTools.*`). Scene builders live in `Assets/Editor/SceneBuilders/`,
   asset builders (prefabs, animation, effects) in `Assets/Editor/AssetBuilders/`.
-- `Assets/Art/<Category>/`     art drawn by the human (`.aseprite`, one tag per animation). Categories:
-  Characters, Enemies, Pickups, Effects, Props, UI. Art attached to an issue is stored here by the pipeline.
+- `Assets/Art/<Category>/`     art (`.aseprite`, one tag per animation, or one untagged frame for a still
+  image), drawn by the human or generated and approved in the art stage. Categories: Characters, Enemies,
+  Pickups, Effects, Props, UI. Attached and generated art is stored here by the pipeline.
+- `art-src/`                  generated art's sources: `style.json` (palette, style rules), `generators/<Name>.py`
+  (draws one asset with `scripts/pixelart.py`). Only the art stage changes these.
 - `Assets/Scenes/`, `Assets/Prefabs/`, `Assets/Animation/`  owned by the human; new ones may come from a builder
 - `.agent/notes/`             implementation notes per issue (append, don't rewrite)
 
@@ -31,6 +34,10 @@ Players log in with username + password, have their own cloud save, and share on
   `public static void Build()`, using `AnimationBuilderKit` (Aseprite import, Animator Controller, prefab,
   particle effects). Clips are named exactly like the Aseprite tags. Builders only create assets that don't
   exist yet. Scripts drive animation through Animator parameters (`SetTrigger`, `SetFloat`), never by clip.
+- Every visible element has a source in the spec's **Visuals** table: Built-in UI, Built-in tools
+  (particles, shapes, colors), Your art / Generate (an `.aseprite` file in `Assets/Art`), or Needs art
+  (`AnimationBuilderKit.AddPlaceholderVisual` / `PlaceholderSprite`, tinted). Follow it; never draw art in code
+  outside the art stage. Still images use `ImportStaticSprite`.
 - Login, saves and high scores use only Unity Gaming Services packages
   (`com.unity.services.authentication`, `com.unity.services.cloudsave`, `com.unity.services.leaderboards`).
   Never store or hash passwords yourself.
