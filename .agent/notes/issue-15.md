@@ -65,3 +65,21 @@
 - No `.meta` or Unity scene/prefab files were created (per rules). Scene structure must be built via SceneBuilders later.
 - `_nameLabel` is nullable in SignOutButton to allow the button to exist without a label for simpler wiring.
 
+
+## Subtask 7: Add InputField helper to SceneBuilderKit
+### AddInputField method
+- Added `public static InputField AddInputField(Transform parent, string name, string placeholder, Vector2 position, Vector2 size, bool password = false)` to `SceneBuilderKit.cs`.
+- Creates a RectTransform with an Image child (tint `0.15, 0.17, 0.22`) as the targetGraphic for the InputField — matching the existing AddButton pattern of using Image.targetGraphic.
+- Child "Text" via `NewRect(rect, "Text", ...)` stretched to fill (anchorMin=zero, anchorMax=one, sizeDelta=zero), font LegacyRuntime.ttf, fontSize 36, TextAnchor.MiddleLeft, horizontalOverflow=Wrap.
+- Child "Placeholder" via the same stretched NewRect pattern with gray color `(0.6, 0.6, 0.6)`, same font/alignment/overflow settings, text set to the placeholder parameter.
+- If `password=true`, sets `inputField.contentType = InputField.ContentType.Password`; otherwise Standard.
+
+### Tests
+- `AddInputField_WiresTextAndPlaceholder`: verifies `textComponent` is not null, placeholder `.text` matches the passed value ("Username"), and contentType is Standard.
+- `AddInputField_Password_IsMasked`: passes `password: true` and asserts contentType equals `InputField.ContentType.Password`.
+- Both tests reuse the existing `_canvas` from SetUp/TearDown, following the pattern of the two existing tests.
+
+### Design decisions
+- Used `NewRect` internally (not `AddText`) because the spec calls for stretched anchors (min=zero, max=one, sizeDelta=zero) which differs from AddText's centered anchor behavior — matches how AddButton stretches its Label child.
+- Rejected `supportRichText = false` on `UnityEngine.UI.InputField`: that property only exists on `TMPro.TMP_InputField`; the project uses legacy uGUI Text (no TMP resources imported), so the property is unavailable and not needed.
+- Used `LegacyRuntime.ttf` font consistently with all other Text creation in the kit, since TMP resources aren't imported.
