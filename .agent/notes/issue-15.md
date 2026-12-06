@@ -83,3 +83,9 @@
 - Used `NewRect` internally (not `AddText`) because the spec calls for stretched anchors (min=zero, max=one, sizeDelta=zero) which differs from AddText's centered anchor behavior — matches how AddButton stretches its Label child.
 - Rejected `supportRichText = false` on `UnityEngine.UI.InputField`: that property only exists on `TMPro.TMP_InputField`; the project uses legacy uGUI Text (no TMP resources imported), so the property is unavailable and not needed.
 - Used `LegacyRuntime.ttf` font consistently with all other Text creation in the kit, since TMP resources aren't imported.
+
+## Subtask 8: Build the Login scene
+(Builder subtask: done by Claude Code directly.)
+- Added `LoginSceneBuilder.Build()`: `BuildSceneIfMissing` creates Login.unity (camera, event system, canvas, title, two input fields, red error text, Sign In / Create Account buttons, `LoginScreen` object), then `AddToBuildSettings(path, 0)` so Login is the start scene and MainMenu moves to index 1.
+- `LoginScreen` fields are set with a small private `SetReference` helper using `SerializedObject`/`objectReferenceValue`. `SceneBuilderKit.SetSerializedField` only handles ints, and extending the kit was outside this subtask's file list.
+- `AddToBuildSettings` runs even if the scene already existed, so a re-run still fixes the build order. It only edits build settings, not the scene.
