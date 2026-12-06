@@ -11,6 +11,8 @@ on:
     types: [created]
   issues:
     types: [closed]
+  pull_request:
+    types: [closed]
 
 concurrency:
   # One epic change at a time per repo: unblocking reads several issues.
@@ -56,3 +58,32 @@ jobs:
           fetch-depth: 1
       - name: Clear status labels, unblock waiting parts, close finished epics
         run: python3 scripts/epic.py closed "${{ github.event.issue.number }}"
+
+  merged:
+    # Safety net: an agent PR (branch agent/issue-N in this repo) was merged but issue N is still
+    # open, because the PR description lost its "Closes #N". Close it and clean up like `closed`.
+    if: >-
+      github.event_name == 'pull_request' && github.event.pull_request.merged &&
+      startsWith(github.head_ref, 'agent/issue-') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HEAD: ${{ github.head_ref }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+      - name: Close the issue if the merge didn't
+        run: |
+          n="${HEAD#agent/issue-}"
+          case "$n" in ''|*[!0-9]*) echo "Not an issue branch: $HEAD"; exit 0 ;; esac
+          sleep 20     # give GitHub's own "Closes #N" handling time to close the issue first
+          python3 scripts/epic.py merged "$n" "$PR"

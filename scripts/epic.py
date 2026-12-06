@@ -7,6 +7,8 @@
   epic.py closed ISSUE     after ISSUE was closed: remove its pipeline status labels, unblock parts whose
                            dependencies are now all done (and start their spec), and close the epic
                            when all its parts are done
+  epic.py merged ISSUE PR  safety net after the agent's PR for ISSUE was merged: if ISSUE is still open
+                           (the PR body lost its "Closes #N"), close it and do what `closed` does
   epic.py links ISSUE      print the issue's links as JSON: {"epic": N or null, "depends_on": [...]}
   epic.py context ISSUE    print what the spec writer must know about the issue's place in an epic
                            (markdown): new idea, a part of epic P (with P's spec and its parts' status),
@@ -319,7 +321,20 @@ def context(number: int) -> str:
             "described in the prompt, unless the owner said not to split it.\n")
 
 
+def merged(number: int, pr: int) -> None:
+    if issue(number, "state")["state"] != "OPEN":
+        print(f"#{number} is already closed; the `closed` job handled it.")
+        return
+    comment(number, f"PR #{pr} for this issue was merged, but it didn't close the issue (its description "
+                    "had no `Closes #N`), so it's closed now.")
+    gh("issue", "close", str(number), "--reason", "completed")
+    closed(number)          # a close made with the workflow's token starts no workflow
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "merged" and sys.argv[2].isdigit() and sys.argv[3].isdigit():
+        merged(int(sys.argv[2]), int(sys.argv[3]))
+        return
     if len(sys.argv) != 3 or sys.argv[1] not in ("split", "closed", "links", "context") or not sys.argv[2].isdigit():
         sys.exit(__doc__)
     cmd, number = sys.argv[1], int(sys.argv[2])

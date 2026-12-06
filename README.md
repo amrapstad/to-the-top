@@ -170,8 +170,10 @@ stateDiagram-v2
 | `in-review` | PR is open with a summary | **You** |
 | `needs-human` | The pipeline got stuck; a "Needs you" comment says why and what to do | **You** |
 
-**Closed issues carry no status label.** When an issue closes (a merged PR closes it), `epic.yml`
-removes its status labels (`in-review`, `needs-human`, `backlog`, ...). GitHub's closed icon already
+**Closed issues carry no status label.** When an issue closes (merging its PR closes it, through
+the PR's `Closes #N`), `epic.yml` removes its status labels (`in-review`, `needs-human`, `backlog`, ...).
+As a safety net, when a PR from an `agent/issue-N` branch is merged and issue N is somehow still open
+(the description lost its `Closes #N`), `epic.yml` closes it and does the same cleanup. GitHub's closed icon already
 says it's done, and a leftover `needs-human` on a closed issue would only confuse. `epic` stays, since
 it says what kind of issue it was.
 
@@ -826,6 +828,7 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 | Art stage: `needs-human` with "The art stage failed" | Claude's run hit an error or the usage limit, or the check found errors it couldn't fix (listed in the comment) | Comment `/art-retry` (with a hint if the check found something), or wait for the usage reset |
 | Previews don't show in the review comment | The images live on `art/issue-N`; the branch was deleted or the run didn't push | Comment `/art-retry` to regenerate |
 | `art-approved` answers "no generated art" | There's no `art/issue-N` branch yet | Add `approved` to the spec to start the art stage |
+| Comment "PR #X was merged, but it didn't close the issue" | The PR description had no `Closes #N`; the safety net closed the issue | Nothing to do; labels are cleared and waiting parts unblocked |
 | `/split` answers "can't be split again" | It's a part of a split part (two levels is the limit) | Shrink its scope (comment what to leave out, `/refine`), or approve it as one bigger PR |
 | `/split` answers "already split" | The parts exist (listed in the epic's "Split into N parts" comment) | Change the design with `/refine` on the epic; edit or close parts directly |
 | "Could not read the split proposal" | The spec's split JSON is missing or invalid | Comment `/refine` for a new spec |
