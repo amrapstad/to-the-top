@@ -13,17 +13,24 @@ Players log in with username + password, have their own cloud save, and share on
 - `Assets/Scripts/Services/`  Unity Gaming Services wrappers (auth, cloud save, leaderboard) behind interfaces
 - `Assets/Tests/EditMode/`    NUnit tests for Core. Assembly: `Game.Tests.EditMode`
 - `Assets/Editor/`            Editor-only tools, never in builds. Assembly: `Game.EditorTools`
-  (namespace `Game.EditorTools.*`). Scene builders live in `Assets/Editor/SceneBuilders/`.
-- `Assets/Scenes/`, `Assets/Prefabs/`, `Assets/Art/`  owned by the human; new scenes may come from a builder
+  (namespace `Game.EditorTools.*`). Scene builders live in `Assets/Editor/SceneBuilders/`,
+  asset builders (prefabs, animation, effects) in `Assets/Editor/AssetBuilders/`.
+- `Assets/Art/<Category>/`     art drawn by the human (`.aseprite`, one tag per animation). Categories:
+  Characters, Enemies, Pickups, Effects, Props, UI. Art attached to an issue is stored here by the pipeline.
+- `Assets/Scenes/`, `Assets/Prefabs/`, `Assets/Animation/`  owned by the human; new ones may come from a builder
 - `.agent/notes/`             implementation notes per issue (append, don't rewrite)
 
 ## Rules
 - New logic goes in Core with an EditMode test. Keep MonoBehaviours under ~50 lines.
-- Never write `.unity`, `.prefab`, `.asset` or `.meta` files as text. Only Unity writes them.
+- Never write `.unity`, `.prefab`, `.asset`, `.controller`, `.anim` or `.meta` files as text. Only Unity writes them.
 - New scenes come from **builder** scripts: `Assets/Editor/SceneBuilders/<Name>Builder.cs` with
   `public static void Build()`, using `SceneBuilderKit` (it knows this project's Input System, font
   and camera setup). The pipeline runs Build() in Unity batch mode. Builders only create scenes that
   don't exist yet (`BuildSceneIfMissing`); never change existing scenes. Other Editor work is a manual step.
+- Animated prefabs come from **asset builder** scripts: `Assets/Editor/AssetBuilders/<Name>Builder.cs` with
+  `public static void Build()`, using `AnimationBuilderKit` (Aseprite import, Animator Controller, prefab,
+  particle effects). Clips are named exactly like the Aseprite tags. Builders only create assets that don't
+  exist yet. Scripts drive animation through Animator parameters (`SetTrigger`, `SetFloat`), never by clip.
 - Login, saves and high scores use only Unity Gaming Services packages
   (`com.unity.services.authentication`, `com.unity.services.cloudsave`, `com.unity.services.leaderboards`).
   Never store or hash passwords yourself.

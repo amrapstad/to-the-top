@@ -10,6 +10,14 @@ body:
     validations:
       required: true
   - type: textarea
+    id: art
+    attributes:
+      label: Art (optional)
+      description: >-
+        Drag a .zip with your .aseprite files here (GitHub doesn't accept .aseprite directly, so zip
+        them first). One tag per animation, e.g. idle, walk, hurt, die. Claude reads the files and
+        decides where they go.
+  - type: textarea
     id: notes
     attributes:
       label: Anything else

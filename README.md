@@ -74,7 +74,10 @@ Assets/
   Editor/              Editor-only tools, never in builds         (assembly Game.EditorTools)
     SceneBuilding/     SceneBuilderKit: helpers every scene builder uses
     SceneBuilders/     builder scripts that create new scenes (see Builder subtasks)
-  Scenes/ Prefabs/ Art/  yours, edited in the Unity Editor; new scenes can come from a builder
+    AssetBuilding/     AnimationBuilderKit: Aseprite import, Animator Controllers, prefabs, effects
+    AssetBuilders/     builder scripts that create animated prefabs and effects
+  Art/                 your art, e.g. .aseprite files with one tag per animation
+  Scenes/ Prefabs/ Animation/  yours, edited in the Unity Editor; new ones can come from a builder
 .agent/
   notes/               per-issue implementation notes written by the agents
   unity-guides/        Unity's official guidance the agents read (UGS, 2D physics, UI)
@@ -84,6 +87,7 @@ Assets/
 scripts/
   create-labels.sh          creates the pipeline labels (run once)
   patch-notes-input.sh      collects changes since the last build for the patch notes
+  art-info.py               reads .aseprite art attached to issues (size, tags) and stores it
 ugs/high_scores.lb          the leaderboard's configuration (Unity Gaming Services)
 CLAUDE.md                   rules every AI agent reads on every run
 ```
@@ -161,8 +165,9 @@ with a JSON block of **subtasks**. Each subtask:
   expected values in its own tests;
 - lists up to 2 files from `.agent/unity-guides/` to read first (`guides`).
 
-New scenes become **builder subtasks** (see below). Other Editor work (changing existing scenes,
-prefabs, art, polish) goes into `manual_steps` for you. The issue moves to `backlog`.
+New scenes, and animated prefabs made from your Aseprite art, become **builder subtasks** (see
+below). Other Editor work (changing existing scenes and prefabs, drawing art, polish) goes into
+`manual_steps` for you. The issue moves to `backlog`.
 
 **4. Implementation (the orchestrator, your laptop).** A systemd timer runs
 `~/agent-kit/orchestrator/orchestrator.py` every 10 minutes. A run is skipped (not failed) if
@@ -187,9 +192,9 @@ Docker Desktop or Ollama isn't running. When it finds work:
 The agents append their reasoning to `.agent/notes/issue-N.md`, which feeds the "Decisions and
 why" part of the PR summary.
 
-#### Builder subtasks (new scenes, done by Claude Code)
+#### Builder subtasks (new scenes and animated assets, done by Claude Code)
 
-`.unity`, `.prefab`, `.asset` and `.meta` files are only ever written by Unity, never typed out by
+`.unity`, `.prefab`, `.asset`, `.controller`, `.anim` and `.meta` files are only ever written by Unity, never typed out by
 an AI: hand-written scene files break easily and silently. Instead, a **builder subtask** has the AI
 write a small C# Editor script that tells Unity what to build, and Unity saves the files.
 
@@ -216,6 +221,34 @@ flowchart LR
   scratch, close the Editor, delete the scene, and run from the project folder:
   `Unity -batchmode -quit -projectPath . -executeMethod <build_method>`.
 
+**Asset builders** work the same way for animated things: characters, enemies, pickups and
+effects. You draw the art; the builder does the Unity setup.
+
+```mermaid
+flowchart LR
+    A["You: Assets/Art/Slime.aseprite<br/>tags idle, hop, hurt, die"] --> I["Unity's Aseprite importer<br/>one clip per tag"]
+    I --> B["SlimeBuilder.Build()<br/>(written by Claude Code)"]
+    B --> C["Assets/Animation/Slime.controller<br/>states, triggers, transitions"]
+    B --> P["Assets/Prefabs/Enemies/Slime.prefab<br/>Visual + Animator + physics + scripts"]
+    B --> E["Assets/Prefabs/Effects/*.prefab<br/>particle bursts"]
+```
+
+- Asset builders live in `Assets/Editor/AssetBuilders/` and use `AnimationBuilderKit`:
+  - `ImportAseprite` sets this project's import settings: 16 pixels per unit, point filtering, no
+    compression, all layers merged per frame, and the pivot at the bottom center so feet stay put.
+  - `LoadClips` / `Clip` get the clips Unity made from the tags, named exactly like the tags. A tag
+    set to repeat forever in Aseprite loops; a tag with a repeat count plays once.
+  - `CreateControllerIfMissing` builds the Animator Controller from a list of states, parameters
+    and transitions, and checks it first, so a misspelled state or parameter fails with a clear error.
+  - `BuildPrefabIfMissing` + `AddVisual` put the art in the prefab as a nested `Visual` child with
+    the Animator, so redrawing the art in Aseprite updates the prefab. `AddBody2D` adds a
+    Rigidbody2D and a collider fitted to the sprite.
+  - `BuildBurstEffectIfMissing` makes one-shot particle effects (dust, splats, sparks).
+- Game scripts play animations through Animator parameters (`SetTrigger("Hop")`), and the plan
+  spells out the same names in the script subtask and the builder subtask.
+- Like scenes, **controllers and prefabs are only created if they don't exist yet**. After that,
+  tweak them in the Editor freely; new art frames reach them automatically through the import.
+
 **5. PR summary (`pr-summary.yml`, Claude on GitHub).** Starts when a PR from an `agent/` branch in
 this repo opens. Claude checks the diff against the spec and plan and rewrites the PR description:
 overview, what changed per subtask, decisions and why, **how to playtest in Unity**, and things to
@@ -227,7 +260,7 @@ check, including anything Claude had to take over.
 ### Rules the agents follow
 
 - **`CLAUDE.md`**: folder map, coding rules (logic in Core with tests, thin MonoBehaviours, never
-  hand-edit `.unity` / `.prefab` / `.asset` / `.meta`, UGS only for login, saves and scores, never
+  hand-edit `.unity` / `.prefab` / `.asset` / `.controller` / `.anim` / `.meta`, UGS only for login, saves and scores, never
   store passwords), C# style, and a **Current state** section. Keep that section up to date: it's
   how every agent learns what the game already has.
 - **`.agent/unity-guides/`**: Unity's official guidance, copied from Unity's agent plugin. The
@@ -405,6 +438,45 @@ test cases in the plan.
 If Claude marks a spec **Size: L**, it suggests a split; open the parts as separate ideas.
 Start new kinds of work with pure logic (Core plus tests) before Unity wiring and services.
 
+### Adding animated art (Aseprite)
+
+Nothing in the pipeline draws. You draw the frames; the pipeline does the rest: storing the file,
+import, animation clips, Animator, prefab, physics, effects, and the code that plays the right
+animation.
+
+1. **Draw it in Aseprite.** Keep the game's scale: **16 pixels = 1 Unity unit**. Leave enough
+   empty canvas for the biggest frame (a hop needs room above the character). Layers are fine;
+   they're merged per frame on import.
+2. **Tag each animation** (Frame → Tags): one tag per animation, with a short lowercase name such
+   as `idle`, `walk`, `hop`, `attack`, `hurt` or `die`. In the tag's properties, set **Repeat** to
+   ∞ for animations that loop (idle, walk) and to 1 for ones that play once (attack, hurt, die).
+   Frame durations become the animation's timing.
+3. **Zip it and attach it to the idea.** GitHub doesn't accept `.aseprite` attachments, so put the
+   file (or several) in a `.zip` and drag it into the Idea form's **Art** field. Then describe what
+   the thing does:
+   > "A slime enemy. It hops toward the player every 2 seconds, has 2 HP, plays its hurt animation
+   > when hit and dies at 0 HP, then disappears with a green splat."
+
+What happens to the file:
+
+- **Spec:** a workflow step reads the attachment (`scripts/art-info.py`) and gives Claude its size
+  and tags. The spec gets an **Art** section saying where each file will be stored (for example
+  `Assets/Art/Enemies/Slime.aseprite`; folders are Characters, Enemies, Pickups, Effects, Props,
+  UI) and whether the tags cover what the idea needs. Missing tags show up under open questions:
+  fix the file, attach the new zip in a comment, and comment `/refine`.
+- **Plan:** an `art` list says which attachment goes where, and the asset builder subtask uses
+  those paths and tags.
+- **Laptop:** before the first subtask, the orchestrator downloads the zip, checks that each file
+  really is an Aseprite file, stores it under `Assets/Art/`, and commits it on the issue's branch.
+  The art reaches `main` in the same PR as the code and prefabs.
+
+To change art later, open an idea like "new slime frames" with the new zip attached. The file is
+replaced, and existing prefabs pick up the new frames through the import. You can also put art on
+`main` yourself (Add file → Upload files on GitHub, as a PR) and name the path in the idea.
+
+To see the whole flow before drawing your own, `~/agent-kit/examples/Slime.aseprite` is a tiny
+test slime with exactly those four tags.
+
 ### Cheat sheet
 
 | Task | Command |
@@ -464,6 +536,9 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 | Laptop never picks up `backlog` issues | Docker Desktop or Ollama not running (runs are skipped), or the timer is off | Open Docker Desktop; `systemctl --user status ollama agent-orchestrator.timer` |
 | Agent chats but never edits files | Context too small, or the model fails tool calls | Check `ollama ps`; try another model (see Maintenance) |
 | Every subtask escalates to Claude | Subtasks too big or too slow for the local model | Ask for smaller subtasks when approving; raise `AGENT_TIMEOUT_MIN` |
+| Builder: "Art file not found" | The art wasn't attached (or the plan's `art` list is empty) and isn't on `main` | Attach the zip in a comment and re-plan (`approved`), or put the file on `main` |
+| "Could not store attached art" | The attachment isn't a readable `.aseprite` (or zip of one), or it was deleted | Attach a new zip in a comment, comment `/refine`, then approve again |
+| Builder: "No Aseprite tag 'hop'" | The tag is spelled differently in the file (the error lists the real tags) | Rename the tag in Aseprite and merge, or comment the right name and re-plan |
 | A subtask fails although the code looks right | A planned test case expects the wrong value (the agent is told never to change one) | Fix the case in the plan: comment the right value and add `approved` to re-plan |
 | Unity log: "another Unity instance is running" | The agent clone is open in the Editor | Close it; only ever open your own copy |
 | Issue stuck on `needs-human` after a reboot | The run was interrupted | Read the comment, remove `needs-human`, add `backlog` |
