@@ -19,3 +19,5 @@ Created `ClassDefinition.cs` and `ClassCatalog.cs` in Core, plus `ClassCatalogTe
 | `Assets/Scripts/Core/ClassDefinition.cs` | Created — sealed POCO with get-only properties and public constructor |
 | `Assets/Scripts/Core/ClassCatalog.cs` | Created — static catalog with `All`, `Find()`, `Exists()` |
 | `Assets/Tests/EditMode/ClassCatalogTests.cs` | Created — 6 tests matching spec requirements exactly |
+
+## Subtask 2: Run data, errors and results
