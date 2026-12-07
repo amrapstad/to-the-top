@@ -21,3 +21,33 @@ Created `ClassDefinition.cs` and `ClassCatalog.cs` in Core, plus `ClassCatalogTe
 | `Assets/Tests/EditMode/ClassCatalogTests.cs` | Created — 6 tests matching spec requirements exactly |
 
 ## Subtask 2: Run data, errors and results
+
+## Subtask 3: Run name validator
+
+### Implementation (completed)
+Created `RunNameValidator.cs` (Core) and `RunNameValidatorTests.cs` (EditMode).
+
+**Design decisions:**
+- `Validate` is a static method that takes the raw string and outputs trimmed via `out`. This keeps it pure — no class state, easy to test.
+- Trim is done first on input so length checks apply to the meaningful content, matching the spec's "trimmed first" rule.
+- Null coalescing to `""` means callers don't need null-checks before validating.
+- Character-by-character loop using `char.IsLetterOrDigit` — avoids regex allocation and is straightforward to verify against the rule ("letters, numbers, spaces only").
+- Inner spaces are preserved (not collapsed) since the spec says "inner spaces allowed and kept".
+
+**Tests written:** 8 tests matching every example from the spec exactly.
+
+### Files changed
+| File | Action |
+|---|---|
+| `Assets/Scripts/Core/RunNameValidator.cs` | Created — static class with Validate method and MaxLength constant |
+| `Assets/Tests/EditMode/RunNameValidatorTests.cs` | Created — 8 tests covering all spec examples |
+
+## Subtask 3 fix: Missing using directive
+
+The test file was missing `using Game.Core;`, which prevented the compiler from resolving `RunError` and `RunNameValidator` types. Added the import to match all other test files in the same directory. The underlying validator logic and test expected values were already correct per spec.
+
+| File | Action |
+|---|---|
+| `Assets/Tests/EditMode/RunNameValidatorTests.cs` | Fixed — added `using Game.Core;` |
+
+# End of notes for #18
