@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Collects the raw material for a build's patch notes: everything merged since the previous
-# build-* release. Writes Markdown to stdout. Used by .github/workflows/deploy.yml; Claude turns
+# build-* release. Feature PRs merge into main, and main is released into production in one
+# release PR, so this lists every PR merged in that range, except the release PRs themselves. Writes Markdown to stdout. Used by .github/workflows/deploy.yml; Claude turns
 # this into readable patch notes, and if that step fails this output is published as-is.
 #
 # Usage: scripts/patch-notes-input.sh <new-tag>      (needs full git history + tags, and gh auth)
@@ -18,15 +19,17 @@ fi
 
 echo "# Raw changes for $NEW_TAG ($SINCE)"
 echo
-echo "Commit range: \`$RANGE\` (head ${GITHUB_SHA:-$(git rev-parse HEAD)})"
+echo "Commit range: \`$RANGE\` (head $(git rev-parse HEAD))"
 echo
 
 # --- Merged pull requests ---------------------------------------------------------------
-# Merge commits say "Merge pull request #N"; squash merges end in "(#N)".
-mapfile -t PRS < <(git log "$RANGE" --first-parent --format=%s \
+# Merge commits say "Merge pull request #N"; squash merges end in "(#N)". All commits in the range,
+# not only production's first parents, so the PRs merged into main are included.
+mapfile -t PRS < <(git log "$RANGE" --format=%s \
   | grep -oE '^Merge pull request #[0-9]+|\(#[0-9]+\)$' | grep -oE '[0-9]+' | sort -n -u)
 
-echo "## Merged pull requests (${#PRS[@]})"
+RELEASE_PRS=()
+echo "## Merged pull requests"
 echo
 if [[ ${#PRS[@]} -eq 0 ]]; then
   echo "_None (direct commits only)._"
@@ -36,6 +39,10 @@ for n in "${PRS[@]}"; do
   pr=$(gh pr view "$n" --json number,title,body,headRefName,author,url,labels 2>/dev/null) || continue
   title=$(jq -r .title <<<"$pr")
   branch=$(jq -r .headRefName <<<"$pr")
+  if [[ "$branch" == main ]]; then
+    RELEASE_PRS+=("#$n")              # a main -> production release PR: a wrapper, not a change
+    continue
+  fi
   url=$(jq -r .url <<<"$pr")
   body=$(jq -r '.body // ""' <<<"$pr")
   issue=$(grep -oiE '(closes|fixes|resolves) #[0-9]+' <<<"$body" | head -n 1 | grep -oE '[0-9]+' || true)
@@ -47,7 +54,11 @@ for n in "${PRS[@]}"; do
   area=$(jq -r '[.labels[].name | select(. == "product" or . == "pipeline")][0] // empty' <<<"$pr")
   [[ -z "$area" ]] && area=$([[ $branch == agent/* ]] && echo product || echo pipeline)
   echo "- Area: $area$([[ $area == pipeline ]] && echo ' (how the game is built, not a game change)')"
-  [[ -n "$issue" ]] && echo "- Closes issue #$issue: $(gh issue view "$issue" --json title -q .title 2>/dev/null || echo '?')"
+  if [[ -n "$issue" ]]; then
+    echo "- Closes issue #$issue: $(gh issue view "$issue" --json title -q .title 2>/dev/null || echo '?')"
+    gh issue view "$issue" --json labels -q '[.labels[].name] | any(. == "bug")' 2>/dev/null | grep -q true \
+      && echo "- Type: bug fix (goes under Improvements and fixes)"
+  fi
   echo
   # The PR body: for agent PRs this is Claude's review summary (Overview, What changed, ...).
   # Capped so one huge PR can't crowd out the rest.
@@ -55,6 +66,8 @@ for n in "${PRS[@]}"; do
   echo
   echo
 done
+
+[[ ${#RELEASE_PRS[@]} -gt 0 ]] && { echo "Released through ${RELEASE_PRS[*]} (main -> production)."; echo; }
 
 # --- Code added --------------------------------------------------------------------------
 echo "## C# files added"

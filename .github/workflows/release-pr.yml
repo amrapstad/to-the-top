@@ -1,0 +1,78 @@
+name: Release PR
+
+# A release is a PR from main into production (open it on GitHub: base production, compare main).
+# This checks that it really comes from main, and writes its title and the list of PRs it ships;
+# the list updates whenever main gets new merges while the PR is open. Merging it starts
+# deploy.yml: build, release notes, deploy. See README "Branches and releases".
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+    branches: [production]
+
+concurrency:
+  group: release-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  from-main:
+    # Required by the "Protect production" ruleset: nothing but main reaches production.
+    name: Releases come from main
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    env:
+      HEAD_REF: ${{ github.head_ref }}
+      HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+    steps:
+      - name: Check the source branch
+        run: |
+          if [ "$HEAD_REF" != main ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::Releases come from main only. This PR merges $HEAD_REPO:$HEAD_REF into production. Close it, merge the work into main first, then open a PR from main into production."
+            exit 1
+          fi
+          echo "Source is main: OK"
+
+  describe:
+    name: Describe the release
+    needs: from-main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0     # full history + tags: which PRs production doesn't have yet
+      - name: Write the title and the list of included PRs
+        run: |
+          git fetch -q origin production --tags
+          title=$(bash scripts/release-summary.sh --title origin/production "$HEAD_SHA")
+          bash scripts/release-summary.sh --body origin/production "$HEAD_SHA" > summary.md
+          gh pr view "$PR" --json title,body > current.json
+          # Replace only the generated part (between the markers); keep anything the owner wrote.
+          python3 - <<'EOF'
+          import json, re
+          cur = json.load(open("current.json"))
+          block = "<!-- release:start -->\n" + open("summary.md").read().rstrip() + "\n<!-- release:end -->"
+          body = cur.get("body") or ""
+          if "<!-- release:start -->" in body and "<!-- release:end -->" in body:
+              body = re.sub(r"<!-- release:start -->.*?<!-- release:end -->", lambda _: block, body, flags=re.S)
+          else:
+              body = block + ("\n\n" + body.strip() if body.strip() else "")
+          open("body.md", "w").write(body + "\n")
+          t = cur.get("title") or ""
+          # GitHub's default title for a PR from main is "Main"; a title the owner chose is kept.
+          open("set-title", "w").write("yes" if t.strip().lower() in ("main", "") or t.startswith("Release:") else "no")
+          EOF
+          if [ "$(cat set-title)" = yes ]; then
+            gh pr edit "$PR" --title "$title" --body-file body.md
+          else
+            gh pr edit "$PR" --body-file body.md
+          fi
+          echo "Described #$PR: $title"

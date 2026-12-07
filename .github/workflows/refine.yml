@@ -75,7 +75,7 @@ jobs:
           claude_args: >-
             --model sonnet
             --max-turns 30
-            --allowedTools "Read,Glob,Grep,Write,Bash(gh issue view:*),Bash(gh issue comment:*)"
+            --allowedTools "Read,Glob,Grep,Write,Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr view:*),Bash(gh pr list:*)"
           prompt: |
             You refine game feature ideas for the Unity 2D project in this repository.
             Read CLAUDE.md first. Then run: gh issue view ${{ env.ISSUE }} --comments
@@ -155,6 +155,37 @@ jobs:
             ]}
             ```
             End with: "Your turn: comment `/split` to create these issues, or comment changes and `/refine`."
+
+            A BUG REPORT (the issue has the label `bug`, from the Bug report form) gets a FIX spec
+            instead of the format above. Never propose a split for a bug and never Generate art.
+            First find out what was promised and what was built: for every issue named under "Which
+            feature?" (and any #N in the report), run gh issue view N --comments (its latest
+            "<!-- refined-spec -->" and "<!-- agent-plan -->" comments), find its PR with
+            gh pr list --state merged --search "Closes #N" and read it with gh pr view, and read
+            .agent/notes/issue-N.md. If the owner wrote "not sure", find the feature from the code and
+            the closed issues (gh issue view on likely ones). Then read the code it added and look for
+            the cause of what the owner saw. Write spec.md:
+
+            <!-- refined-spec -->
+            ## Fix spec for #${{ env.ISSUE }}
+            **Bug in:** #N (title), built in PR #M. One line per feature involved.
+            **What happens / what should happen:** in a sentence each; quote the original spec's
+            acceptance criterion it breaks, if there is one.
+            **Likely cause:** the file, method and line(s), and why they produce the bug. Say how sure
+            you are. If the code doesn't explain it, say so and list what to check.
+            **Fix:** the smallest change that fixes it, in 1-4 bullets. Nothing else gets refactored.
+            **Regression test:** an EditMode test that reproduces the bug: name, setup, the owner's
+            steps as calls, and the exact expected values. It fails on today's code and passes after the
+            fix. If the bug lives in scene wiring or a MonoBehaviour that EditMode can't reach, say so
+            and give a playtest check instead (and test the Core logic around it if any).
+            **Acceptance criteria:** numbered: the regression test passes, the original feature's
+            criteria still hold, plus anything specific to this bug.
+            **Out of scope:** related problems you noticed but that aren't this bug (suggest them as
+            separate bug reports).
+            **Manual Unity work:** steps in the Editor, or "none".
+            **Size:** usually S. If the fix turns out big, say why.
+            **Open questions:** only what blocks (e.g. the report can't be matched to the code: ask for
+            the missing detail); suggest a default answer for each.
 
             Keep it under 500 words. Post it with:
             gh issue comment ${{ env.ISSUE }} --body-file spec.md
