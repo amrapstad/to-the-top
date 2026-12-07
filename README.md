@@ -778,7 +778,8 @@ imported as a single sprite.
 
 | Task | Command |
 |---|---|
-| Watch the laptop work | `journalctl --user -u agent-orchestrator -f` |
+| What is the agent doing right now? | `bash ~/agent-kit/status.sh`: current issue, subtask N of M with its title and attempt, commits so far, uncommitted files, latest notes |
+| Watch the laptop work | `journalctl --user -u agent-orchestrator -f` (only the progress lines: add `-o cat \| grep --line-buffered -E '^--- #'`) |
 | Run the orchestrator now | `systemctl --user start agent-orchestrator.service` |
 | Pause the laptop side | `systemctl --user stop agent-orchestrator.timer` |
 | Resume it | `systemctl --user start agent-orchestrator.timer` |
