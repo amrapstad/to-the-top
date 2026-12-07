@@ -64,6 +64,7 @@ namespace Game.Unity
         {
             _classList.Picked += OnClassPicked;
             _confirmButton.onClick.AddListener(() => _ = _model.ConfirmCreateAsync(_nameField.text));
+            Refresh();
             _ = _model.LoadAsync();
         }
 
