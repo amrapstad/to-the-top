@@ -210,3 +210,11 @@ The spec requires slot buttons to route differently based on state: `'SlotsPanel
 
 ## Subtask 9: UGS Cloud Save wrapper
 (Local model failed twice; Claude Code took over this subtask.)
+
+## Subtask 11: Build the RunSelect scene
+(Builder subtask: done by Claude Code directly.)
+
+## Subtask 11: RunSelectBuilder
+- Added Assets/Editor/SceneBuilders/RunSelectBuilder.cs; creates Assets/Scenes/RunSelect.unity if missing and appends it to Build Settings (indexes 0-2 stay with the menu builder).
+- Object names/hierarchy match exactly what RunSelectScreen/ClassListView look up via transform.Find; no serialized fields are set. ClassRowTemplate is inactive with a LayoutElement so the VerticalLayoutGroup sizes cloned rows.
+- Class portrait is a plain gray UnityEngine.UI.Image placeholder (spec: Needs art), no sprite. Used a small local NewCenteredRect helper because the Kit one is private.
