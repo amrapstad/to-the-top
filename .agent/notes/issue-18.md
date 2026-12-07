@@ -167,4 +167,46 @@ The compiler reported `CS0200: Property or indexer 'RunSelectModel.Slots' cannot
 
 # End of notes for #18
 
+## Subtask 10: Unity wiring: SaveServiceHolder, ClassListView, RunSelectScreen
+
+### Implementation (completed)
+Created three files in `Assets/Scripts/Unity/`:
+
+**SaveServiceHolder.cs** — Follows the exact pattern of `AuthServiceHolder.cs` (static class, `_current` field, lazy-initialized `Current` property via `??=`, and `Set()` for test injection). Imports `Game.Services` so `UgsSaveService` is resolvable.
+
+**ClassListView.cs** — Uses `transform.Find("ClassRowTemplate")` to locate the template in Awake (not Start), then in Start() iterates `ClassCatalog.All`, instantiates each as a child, sets the 'Label' Text child to `DisplayName + "\n" + Description`, wires onClick via lambda closure, and stores the row's Image in a `_rows` dictionary for highlight lookups. Highlight() swaps between `(0.35, 0.5, 0.8)` for selected and `(0.2, 0.25, 0.35)` for unselected. Under 50 lines.
+
+**RunSelectScreen.cs** — Uses `transform.Find` with exact paths specified in the brief (no serialized `[SerializeField]` fields; pure lookup by name). In Awake: creates `new RunSelectModel(SaveServiceHolder.Current)`, subscribes to `Changed`, finds all UI elements and wires delete buttons (0-2), cancel/confirm. In Start: subscribes `_classList.Picked`, wires confirm onClick with current name field value, calls `LoadAsync()`. Refresh(): toggles panel visibility per state, shows red MessageText, formats slot labels via helper `FormatSlotLabel` (empty → "Empty slot"; filled → "Name - DisplayName"), highlights selected class row, and loads Game scene when Starting. Unsubscribes in OnDestroy.
+
+**Decisions:**
+- Kept all button wiring inside Awake rather than using serialized references — the spec explicitly says "find children by name" and the builder script creates fixed GameObject names, so transform.Find is correct.
+- Used `transform.Find("Path/Child")` with `/` to reach nested children in a single call where convenient (NameField, ClassList paths), avoiding intermediate variables.
+- Deleted buttons are made inactive via `SetActive(false)` when their slot is empty (rather than destroying/recreating), so they're always present and the Refresh loop can toggle them.
+- FormatSlotLabel is a separate private helper to keep Refresh() under 50 lines — it delegates the display name lookup to `ClassCatalog.Find` since `RunData.ClassId` alone isn't user-facing.
+
+### Files changed
+| File | Action |
+|---|---|
+| `Assets/Scripts/Unity/SaveServiceHolder.cs` | Created — static holder for ISaveService, patterned after AuthServiceHolder |
+| `Assets/Scripts/Unity/ClassListView.cs` | Created — MonoBehaviour that instantiates class rows from template and highlights selection |
+| `Assets/Scripts/Unity/RunSelectScreen.cs` | Created — MonoBehaviour (107 lines) that wires the RunSelectModel to scene UI by name |
+
+## Fix: Compiler error in ClassListView.cs
+
+The `Highlight()` method used lowercase `pair.key` and `pair.value` to access dictionary key/value members. In C#, the properties on `KeyValuePair<TKey, TValue>` are PascalCase: `Key` and `Value`. Fixed both occurrences so the code compiles correctly.
+
+| File | Fix |
+|---|---|
+| `Assets/Scripts/Unity/ClassListView.cs` | `pair.key` → `pair.Key`, `pair.value` → `pair.Value` (line 45) |
+
+## Fix: Missing slot button wiring in RunSelectScreen.cs
+
+The spec requires slot buttons to route differently based on state: `'SlotsPanel/Slot0'..'Slot2' -> if the slot is empty model.BeginCreate(i) else model.StartRun(i)'`. This was missing entirely. Added a loop that wires each Slot{i} button with a lambda that checks `_model.Slots.Get(slot)` — `BeginCreate` when null, `StartRun` when occupied. Used a local variable capture (`var slot = i`) to avoid the classic C# closure-over-loop-variable bug.
+
+| File | Fix |
+|---|---|
+| `Assets/Scripts/Unity/RunSelectScreen.cs` | Added slot button onClick wiring in Awake loop (lines 47-52) |
+
+
 ## Subtask 9: UGS Cloud Save wrapper
+(Local model failed twice; Claude Code took over this subtask.)
