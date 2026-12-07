@@ -117,3 +117,5 @@ Added `RunSelect` constant to `SceneNames` and wired the Play menu option to res
 | `Assets/Tests/EditMode/SceneNamesTests.cs` | Added `RunSelect` check in `Names_AreExpected` (did not touch `RequiresScenes`) |
 
 # End of notes for #18
+
+## Subtask 7: SelectedRun holder
