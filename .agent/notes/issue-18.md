@@ -51,3 +51,25 @@ The test file was missing `using Game.Core;`, which prevented the compiler from 
 | `Assets/Tests/EditMode/RunNameValidatorTests.cs` | Fixed — added `using Game.Core;` |
 
 # End of notes for #18
+
+## Subtask 4: RunSlots with JSON
+
+### Implementation (completed)
+Created `RunSlots.cs` (Core) and `RunSlotsTests.cs` (EditMode).
+
+**Design decisions:**
+- `Get(slot)` returns `null` for out-of-range indices — this lets callers do null checks instead of catching exceptions. `FirstFreeSlot()` returns `-1` when full, following the common "sentinel" convention used throughout Core.
+- `Create()` validates in the exact order from the spec: IsFull → InvalidSlot → SlotTaken → NameValidator → ClassCatalog.Exists. This means a full board rejects before even checking slot validity, and name validation runs before class lookup so we never allocate a `RunData` until all prior checks pass.
+- `_slots` is a plain array (not a list) for the 3 fixed slots — zero GC pressure in hot paths. No need for a dynamic collection here since the capacity is always `MaxSlots`.
+- JSON serialization uses a private nested `_RunDataWrapper` with a `List<RunData>` field because `JsonUtility.ToJson` serializes top-level fields, not direct arrays. The wrapper bridges this gap cleanly without exposing an extra public type.
+- `FromJson` silently accepts bad input (null/empty/invalid JSON) by returning an empty `RunSlots`. A try-catch around `JsonUtility.FromJson` guards against corrupt data — the spec says to return empty RunSlots in these cases. Duplicate slot indices are rejected (only the first wins); entries with out-of-range `SlotIndex` are skipped. This matches the spec's intent: "skip entries that are null, have SlotIndex outside 0..2, or repeat a slot."
+- Used `System.Collections.Generic.HashSet<int>` in `FromJson` for O(1) duplicate detection, and `new List<RunData>()` in `Runs` to build the ordered collection. The wrapper class uses a private nested class (`_RunDataWrapper`) — no extra file or public API needed.
+- Tests use all 11 specified test names with exact inputs/expected values from the spec. No expected values were changed.
+
+### Files changed
+| File | Action |
+|---|---|
+| `Assets/Scripts/Core/RunSlots.cs` | Created — sealed class with Create, Delete, Get, ToJson, FromJson |
+| `Assets/Tests/EditMode/RunSlotsTests.cs` | Created — 11 tests matching spec exactly |
+
+
