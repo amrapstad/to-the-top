@@ -153,6 +153,14 @@ jobs:
               limit", empty/null/negative input, caps). 3-12 cases. [] for builder and wiring subtasks.
             - "guides" lists the files from .agent/unity-guides/ (see its README.md) the implementer
               must read first for that subtask: at most 2, only ones that apply, [] for plain logic.
+            - BUG FIXES (the issue has the label `bug`; its spec is a "Fix spec"): plan only the fix the
+              spec describes, usually 1-2 subtasks. The FIRST subtask holds both the regression test and
+              the fix in one subtask, because Unity runs every test after each subtask and a test that
+              reproduces the bug fails until the fix is in. Its "tests" list starts with the spec's
+              regression test (exact setup and expected values), plus cases proving the original
+              feature's behaviour still holds. Tell the implementer to write the test first, then
+              change the least code that makes it pass, and to leave everything else alone. If the spec
+              gives a playtest check instead of a test, put it in manual_steps.
             - Login, saves and leaderboards only through Unity Gaming Services packages, behind an
               interface so the logic stays testable without a network.
 

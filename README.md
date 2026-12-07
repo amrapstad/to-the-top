@@ -94,6 +94,7 @@ Assets/
   unity-guides/        Unity's official guidance the agents read (UGS, 2D physics, UI)
 .github/
   ISSUE_TEMPLATE/idea.yml   the "Idea" issue form (game features: label `product`)
+  ISSUE_TEMPLATE/bug.yml    the "Bug report" form (labels `bug` + `product`: a fix spec, test first)
   ISSUE_TEMPLATE/pipeline.yml  the "Pipeline change" form (label `pipeline`, not processed by the AI)
   workflows/                refine, epic (split), art, plan, pr-summary, area-label, claude (@claude), deploy
 scripts/
@@ -156,6 +157,7 @@ stateDiagram-v2
 
 | Label | Meaning | Whose turn |
 |---|---|---|
+| `bug` | Type, not status: a fix for a feature that doesn't work as it should (Bug report form). Stays after closing | n/a |
 | `product` / `pipeline` | Area, not status: the game, or how it's built (see [Product vs pipeline work](#product-vs-pipeline-work)). Stays after closing | n/a |
 | `idea` | Rough idea, waiting for a spec | Claude |
 | `refining` | Claude is writing the spec | Claude |
@@ -256,6 +258,10 @@ against real code, not guesses. If the merged code differs from a contract (say 
 `HitPoints`), the code wins, and the part's spec lists it under **Contract changes** so later parts
 follow the real names. The local model only learns that its issue is part of a bigger feature: its
 plan already contains the exact names, and the rest would only fill its small context window.
+
+A **bug report** gets a **fix spec** instead (see [Reporting bugs](#reporting-bugs)): which earlier
+issue built the broken feature, what it promised, the likely cause in the code, the smallest fix,
+and a regression test that reproduces the bug.
 
 **2. Approval (you).** Read the spec. Add the label `approved` to accept it, or comment what to
 change and then comment `/refine` for a new version.
@@ -382,7 +388,8 @@ flowchart LR
 this repo opens. Claude checks the diff against the spec and plan and rewrites the PR description:
 overview, what changed per subtask, decisions and why, **how to playtest in Unity**, and things to
 check, including anything Claude had to take over. For a part of a split idea, the overview starts
-with "Part of #N" and which parts are done.
+with "Part of #N" and which parts are done. For a bug fix it starts with "Fixes a bug in #N" and
+adds a **Root cause** section.
 
 **6. Review and merge (you).** Playtest, then merge, ask for a fix, or reject. See
 [How to use it](#how-to-use-it).
@@ -526,6 +533,7 @@ secret `DEPLOY_WEBHOOK_SECRET`.
 
 1. **Open an idea.** On GitHub: **Issues → New issue → Idea**. A few rough sentences are enough.
    Pick **Visuals** (see [Choosing visuals](#choosing-visuals)); "Decide for me" is fine.
+   Something that already exists is broken? Use **Bug report** instead (see [Reporting bugs](#reporting-bugs)).
 2. **Wait for the spec** (a few minutes). You get a GitHub notification because the comment comes
    from the `github-actions` bot.
    - **Labeled `needs-split`?** The idea is too big for one PR. Check the proposed parts and the
@@ -581,6 +589,39 @@ issues and `agent/` PRs are `product`; Pipeline change issues, issues titled `Pi
 `product` if it changes game files (`Assets/` outside the Editor tools, or a package) and
 `pipeline` otherwise. A label you set by hand is never changed, so fix a wrong one by swapping it.
 Unlike the status labels, the area label stays when an issue closes.
+
+### Reporting bugs
+
+When a feature that's already in the game misbehaves, use **Issues → New issue → Bug report**
+rather than the Idea form. The difference: a bug is tied to the issue that built the feature, so
+Claude starts from what was promised and what was built, not from scratch.
+
+| Field | Example | What it's for |
+|---|---|---|
+| **Which feature?** | `#18` | The issue that built it (type `#` to search; the closed `product` issues and the patch notes list them). Claude reads its spec, plan, PR and implementation notes. "not sure" works too: Claude then finds it from the code. |
+| **What happened?** | Deleting slot 2 also cleared slot 3 | The actual behaviour |
+| **What should happen?** | Only slot 2 is cleared | Often the original spec already says so; Claude quotes it |
+| **Steps to reproduce** | 1. Fill all 3 slots 2. Delete slot 2 3. Reopen the menu | They become the regression test |
+| **Build** | Build 15 | Which changes are suspects |
+| **Screenshots or errors** | a screenshot; red lines from the browser console (F12 → Console) | Error messages often name the class |
+
+Then the normal flow, with a few differences:
+
+- **Fix spec:** *Bug in* (#18, built in PR #19), *What happens / what should happen* (quoting the
+  acceptance criterion it breaks), *Likely cause* (file, method, why, and how sure), *Fix* (the
+  smallest change), *Regression test* (exact setup and expected values), *Acceptance criteria*,
+  *Out of scope* (other problems noticed, suggested as separate bug reports). Bugs are never split
+  and never generate art. Check the *Likely cause*: if it's wrong, the fix will be too.
+- **Plan:** usually one subtask that holds both the regression test and the fix (Unity runs all
+  tests after every subtask, so a test that reproduces the bug has to arrive together with its
+  fix). The implementer writes the test first, then changes as little as possible.
+- **PR summary:** starts with "Fixes a bug in #18 (Menu for Saved Runs): ..." and has a **Root cause**
+  section. In the patch notes it lands under *Improvements and fixes*.
+- **Afterwards:** the regression test stays in the project, so this bug can't come back unnoticed.
+  The original issue shows a "mentioned in" link to the bug report, so its history stays in one place.
+
+If the bug is in scene wiring that EditMode tests can't reach, the fix spec says so and gives a
+playtest check instead, which ends up in the plan's manual steps.
 
 ### Writing good ideas
 
@@ -789,6 +830,7 @@ imported as a single sprite.
 | Watch deploys on the server | `ssh root@game.amrap.tech 'cd /opt/to-the-top && docker compose logs -f deploy'` |
 | Fetch the latest build by hand | `ssh root@game.amrap.tech 'cd /opt/to-the-top && docker compose exec deploy /app/fetch.sh'` |
 | Pause the GitHub side | Actions tab → disable the workflows |
+| Report a bug in an existing feature | **Issues → New issue → Bug report**, with the feature's issue number |
 | Split a Size L idea into parts | Comment `/split` on it (label `needs-split`) |
 | Change an epic's design midway | Comment what to change on the epic, then `/refine` |
 | Generated art: another round | Comment `/art-retry <what to change>` (or `/art-retry Name: ...` for one asset) |
@@ -855,6 +897,7 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 | Previews don't show in the review comment | The images live on `art/issue-N`; the branch was deleted or the run didn't push | Comment `/art-retry` to regenerate |
 | `art-approved` answers "no generated art" | There's no `art/issue-N` branch yet | Add `approved` to the spec to start the art stage |
 | A PR or issue has the wrong area label | The automatic rule guessed from its branch or files | Swap `product`/`pipeline` by hand; it's never changed back |
+| A fix spec blames the wrong code | The report didn't give Claude enough to go on, or the cause is somewhere unexpected | Comment what you know (e.g. "it only happens after signing out") and `/refine` |
 | A pipeline issue got no spec | On purpose: issues labeled `pipeline` skip the spec, art and plan workflows | Do it with Claude Code on the laptop; for a game feature use the Idea form |
 | Comment "PR #X was merged, but it didn't close the issue" | The PR description had no `Closes #N`; the safety net closed the issue | Nothing to do; labels are cleared and waiting parts unblocked |
 | `/split` answers "can't be split again" | It's a part of a split part (two levels is the limit) | Shrink its scope (comment what to leave out, `/refine`), or approve it as one bigger PR |
