@@ -7,6 +7,7 @@ namespace Game.Unity
 {
     public class RunSelectScreen : MonoBehaviour
     {
+        private GameObject _heading;
         private Transform _slotsPanel;
         private Transform _createPanel;
         private Transform _confirmPanel;
@@ -25,6 +26,7 @@ namespace Game.Unity
             _slotsPanel = transform.Find("SlotsPanel");
             _createPanel = transform.Find("CreatePanel");
             _confirmPanel = transform.Find("ConfirmPanel");
+            _heading = transform.Find("Heading").gameObject;
 
             _nameField = transform.Find("CreatePanel/NameField").GetComponent<InputField>();
             _classList = transform.Find("CreatePanel/ClassList").GetComponent<ClassListView>();
@@ -64,6 +66,7 @@ namespace Game.Unity
         {
             _classList.Picked += OnClassPicked;
             _confirmButton.onClick.AddListener(() => _ = _model.ConfirmCreateAsync(_nameField.text));
+            Refresh();
             _ = _model.LoadAsync();
         }
 
@@ -84,6 +87,7 @@ namespace Game.Unity
             _slotsPanel.gameObject.SetActive(state == RunSelectState.Slots);
             _createPanel.gameObject.SetActive(state == RunSelectState.Create);
             _confirmPanel.gameObject.SetActive(state == RunSelectState.ConfirmDelete);
+            _heading.SetActive(state == RunSelectState.Slots);
 
             _messageText.text = _model.Message;
             _messageText.color = Color.red;

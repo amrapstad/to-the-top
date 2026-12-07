@@ -105,6 +105,7 @@ scripts/
   create-labels.sh          creates the pipeline labels (run once)
   patch-notes-input.sh      collects changes since the last build for the patch notes
   release-summary.sh        what the next release contains (fills in the release PR; local preview)
+  post-spec.sh              posts a spec with the "Your turn" options for its kind
   art-info.py               reads .aseprite art attached to issues or generated on a branch (size, tags)
   epic.py                   splits a big idea into part issues, unblocks parts, closes finished epics
   area-label.sh             labels an issue or PR `product` or `pipeline` (rules inside)
@@ -198,7 +199,7 @@ needs-human and add backlog to let the pipeline try again from scratch.
 ```
 
 The reasons are: a subtask still fails, the run was interrupted (crash, reboot, sleep), the local
-agent couldn't start, the orchestrator hit an error, or the art stage failed. If you ever see
+agent couldn't start, the orchestrator hit an error, the art stage failed, or the spec run failed. If you ever see
 `needs-human` without such a comment, that's a bug.
 
 Only one issue is ever `in-progress`. While it is, you can keep writing and approving ideas; they
@@ -215,6 +216,12 @@ for you), or when you comment `/refine`. Claude reads `CLAUDE.md`, the issue and
 looks at the relevant code, and posts a spec comment marked `<!-- refined-spec -->`: user story,
 scope, testable acceptance criteria, a **Visuals** table, technical approach, manual Unity steps,
 size, and open questions with suggested defaults. Your latest comments always override earlier text.
+
+Every spec ends with **Your turn**: the options you have next, matched to the kind of spec. A
+feature: approve, change (comment and `/refine`), ask for a split, or drop it. With generated art,
+approving starts the art stage first. A split proposal: `/split`, change the parts, keep it as
+one, or drop it. A bug fix: approve, correct the cause, or close it. An updated epic: nothing to
+do. Claude only writes the spec; `scripts/post-spec.sh` adds these options and posts it.
 
 The **Visuals** table has one row per visible element and says where its look comes from, so you
 see every choice before approving (see [Choosing visuals](#choosing-visuals)):
@@ -941,6 +948,7 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 | `art-approved` answers "no generated art" | There's no `art/issue-N` branch yet | Add `approved` to the spec to start the art stage |
 | A PR or issue has the wrong area label | The automatic rule guessed from its branch or files | Swap `product`/`pipeline` by hand; it's never changed back |
 | A fix spec blames the wrong code | The report didn't give Claude enough to go on, or the cause is somewhere unexpected | Comment what you know (e.g. "it only happens after signing out") and `/refine` |
+| `needs-human` with "the spec run failed" | Claude stopped without writing a spec, hit an error, or the usage limit | Comment `/refine`; the run log shows Claude's messages |
 | A pipeline issue got no spec | On purpose: issues labeled `pipeline` skip the spec, art and plan workflows | Do it with Claude Code on the laptop; for a game feature use the Idea form |
 | Comment "PR #X was merged, but it didn't close the issue" | The PR description had no `Closes #N`; the safety net closed the issue | Nothing to do; labels are cleared and waiting parts unblocked |
 | `/split` answers "can't be split again" | It's a part of a split part (two levels is the limit) | Shrink its scope (comment what to leave out, `/refine`), or approve it as one bigger PR |
