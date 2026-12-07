@@ -75,7 +75,7 @@ jobs:
           claude_args: >-
             --model sonnet
             --max-turns 30
-            --allowedTools "Read,Glob,Grep,Write,Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh pr view:*),Bash(gh pr list:*)"
+            --allowedTools "Read,Glob,Grep,Write,Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr list:*)"
           prompt: |
             You refine game feature ideas for the Unity 2D project in this repository.
             Read CLAUDE.md first. Then run: gh issue view ${{ env.ISSUE }} --comments
@@ -135,7 +135,8 @@ jobs:
             **Open questions:** only what truly blocks; suggest a default answer for each
 
             A NEW idea of Size L, or a part whose epic-context.md allows a split (and the owner hasn't
-            said "don't split"), gets a split instead of being planned as one: the spec then describes the whole feature at the level of design
+            said "don't split"), gets a split instead of being planned as one. So does any new idea or
+            allowed part whose owner asked for a split in a comment ("split this"), whatever its size: the spec then describes the whole feature at the level of design
             (Technical approach for the whole, no Art to generate section and no generate-art marker:
             the parts get their own specs, art and plans) and ends with these two sections:
 
@@ -154,7 +155,6 @@ jobs:
               {"key": 2, "title": "Player attack", "scope": "...", "depends_on": [1]}
             ]}
             ```
-            End with: "Your turn: comment `/split` to create these issues, or comment changes and `/refine`."
 
             A BUG REPORT (the issue has the label `bug`, from the Bug report form) gets a FIX spec
             instead of the format above. Never propose a split for a bug and never Generate art.
@@ -187,8 +187,12 @@ jobs:
             **Open questions:** only what blocks (e.g. the report can't be matched to the code: ask for
             the missing detail); suggest a default answer for each.
 
-            Keep it under 500 words. Post it with:
-            gh issue comment ${{ env.ISSUE }} --body-file spec.md
+            Keep it under 500 words. Only write spec.md; don't post it and don't add a "Your turn" or
+            next-steps section: the next step posts it with the owner's options added at the end.
+
+      - name: Post the spec with the owner's options
+        # Appends "Your turn" (approve / change / split / drop ..., depending on the kind of spec).
+        run: bash scripts/post-spec.sh "$ISSUE" spec.md
 
       - name: Ready for approval (or for a split)
         run: |

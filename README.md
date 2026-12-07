@@ -105,6 +105,7 @@ scripts/
   create-labels.sh          creates the pipeline labels (run once)
   patch-notes-input.sh      collects changes since the last build for the patch notes
   release-summary.sh        what the next release contains (fills in the release PR; local preview)
+  post-spec.sh              posts a spec with the "Your turn" options for its kind
   art-info.py               reads .aseprite art attached to issues or generated on a branch (size, tags)
   epic.py                   splits a big idea into part issues, unblocks parts, closes finished epics
   area-label.sh             labels an issue or PR `product` or `pipeline` (rules inside)
@@ -215,6 +216,12 @@ for you), or when you comment `/refine`. Claude reads `CLAUDE.md`, the issue and
 looks at the relevant code, and posts a spec comment marked `<!-- refined-spec -->`: user story,
 scope, testable acceptance criteria, a **Visuals** table, technical approach, manual Unity steps,
 size, and open questions with suggested defaults. Your latest comments always override earlier text.
+
+Every spec ends with **Your turn**: the options you have next, matched to the kind of spec. A
+feature: approve, change (comment and `/refine`), ask for a split, or drop it. With generated art,
+approving starts the art stage first. A split proposal: `/split`, change the parts, keep it as
+one, or drop it. A bug fix: approve, correct the cause, or close it. An updated epic: nothing to
+do. Claude only writes the spec; `scripts/post-spec.sh` adds these options and posts it.
 
 The **Visuals** table has one row per visible element and says where its look comes from, so you
 see every choice before approving (see [Choosing visuals](#choosing-visuals)):
