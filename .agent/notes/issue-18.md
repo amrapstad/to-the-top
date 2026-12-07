@@ -119,3 +119,50 @@ Added `RunSelect` constant to `SceneNames` and wired the Play menu option to res
 # End of notes for #18
 
 ## Subtask 7: SelectedRun holder
+
+## Subtask 8: RunSelectModel (screen state logic)
+
+### Implementation (completed)
+Created `RunSelectState` enum, `RunSelectModel` class, and `RunSelectModelTests` test suite.
+
+**Design decisions:**
+- `RunSelectState` is a minimal plain enum with the five states from the spec (Loading, Slots, Create, ConfirmDelete, Starting). No metadata or extra fields needed since the model owns all state.
+- `RunSelectModel.Slots` starts as a new empty `RunSlots()` via field initializer (not null), matching the spec's "starts empty new RunSlots()". After `LoadAsync`, it is replaced with the loaded result. This avoids null checks everywhere.
+- `CanEdit` defaults to `false`. Only `LoadAsync` sets it to `true` on success; any load failure leaves it false and sets the error Message. This means all other methods are safely no-op before any load attempt — a natural "loading" guard.
+- `BeginCreate` uses `RunResult.Fail(RunError.Full).Message` (rather than hardcoding) for the full-slots message, keeping consistency with the existing error messages in `RunResult`.
+- `SelectClass` always sets the value even if unknown — validation is deferred to `ConfirmCreateAsync` which calls `Slots.Create` and checks `ClassCatalog.Exists`. This matches the spec: "if the id is unknown still set it, validation happens in Create."
+- `ConfirmDeleteAsync` does NOT reset Message on success — the spec only mentions resetting ActiveSlot and State back to Slots. Message persists from any prior state (e.g., a delete confirmation message). Only `Cancel()` resets Message to "". This keeps the UI able to show "Run deleted." without needing a separate cleared message property.
+- `Changed` event is raised at the end of every method that changes state, allowing Unity view code to bind and react. The spec says "raised after every state change" — we raise once per public call rather than per field write.
+
+**Tests written:** 14 tests matching all specified test names and expected values exactly:
+- `Load_Empty_ShowsSlotsAndCanEdit` — fake with no data
+- `Load_Fails_CannotEdit` — fake.FailLoad=true, verifies BeginCreate is ignored
+- `Load_ExistingRuns` — pre-populated fake.Data["runs"]
+- `BeginCreate_EmptySlot` — after load, slot 1
+- `ConfirmCreate_Valid_SavesAndStarts` — verify SelectedRun and saved JSON
+- `ConfirmCreate_EmptyName_StaysInCreate` — trimmed name "  "
+- `ConfirmCreate_UnknownClass` — SelectClass("WIZARD") then ConfirmCreate
+- `ConfirmCreate_SaveFails_RollsBack` — fake.FailSave=true, Slots.Count 0 after rollback
+- `BeginCreate_WhenFull_Refused` — three runs stored and loaded
+- `StartRun_Filled` — run in slot 2 named "Zed"
+- `StartRun_Empty_Ignored` — no-op on empty slot
+- `Delete_Confirmed_FreesSlot` — full lifecycle: BeginDelete → ConfirmDeleteAsync → verify freed + saved
+- `Delete_Cancel_Keeps` — BeginDelete then Cancel → run kept
+- `Delete_SaveFails_RestoresRun` — fake.FailSave=true, run name restored
+
+### Files changed
+| File | Action |
+|---|---|
+| `Assets/Scripts/Core/RunSelectState.cs` | Created — enum with Loading, Slots, Create, ConfirmDelete, Starting |
+| `Assets/Scripts/Core/RunSelectModel.cs` | Created — sealed class with LoadAsync, BeginCreate, SelectClass, ConfirmCreateAsync, StartRun, BeginDelete, ConfirmDeleteAsync, Cancel; event Changed |
+| `Assets/Tests/EditMode/RunSelectModelTests.cs` | Created — 14 tests matching spec exactly |
+
+## Subtask 8 fix: Slots property compilation error
+
+The compiler reported `CS0200: Property or indexer 'RunSelectModel.Slots' cannot be assigned to -- it is read only` on lines 29 and 34 of `RunSelectModel.cs`. The property was declared as `public RunSlots Slots { get; } = new RunSlots();` (get-only auto-property), which prevents assignment from within the class. Changed to `public RunSlots Slots { get; private set; } = new RunSlots();` so that internal reassignment in `LoadAsync` works while keeping it read-only for external callers. The code logic and all 14 tests already match the spec exactly — no behavioral changes needed.
+
+| File | Action |
+|---|---|
+| `Assets/Scripts/Core/RunSelectModel.cs` | Fixed — changed `{ get; }` to `{ get; private set; }` on Slots property |
+
+# End of notes for #18
