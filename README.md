@@ -98,10 +98,12 @@ Assets/
 .github/
   ISSUE_TEMPLATE/idea.yml   the "Idea" issue form (game features: label `product`)
   ISSUE_TEMPLATE/pipeline.yml  the "Pipeline change" form (label `pipeline`, not processed by the AI)
-  workflows/                refine, epic (split), art, plan, pr-summary, area-label, claude (@claude), deploy
+  workflows/                refine, epic (split), art, plan, pr-summary, area-label, claude (@claude),
+                            release-pr (fills in main -> production PRs), deploy (on production)
 scripts/
   create-labels.sh          creates the pipeline labels (run once)
   patch-notes-input.sh      collects changes since the last build for the patch notes
+  release-summary.sh        what the next release contains (fills in the release PR; local preview)
   art-info.py               reads .aseprite art attached to issues or generated on a branch (size, tags)
   epic.py                   splits a big idea into part issues, unblocks parts, closes finished epics
   area-label.sh             labels an issue or PR `product` or `pipeline` (rules inside)
@@ -435,13 +437,20 @@ art/issue-N   ──┘   (every feature PR)                       (deploy.yml)
 So you can merge several features into `main`, playtest them together in Unity, and release them
 as one build with one set of release notes.
 
-**To release:** from the project folder, run `bash scripts/release-pr.sh`. It opens a PR from
-`main` to `production` titled "Release: <date> (N PRs)", with a table of every PR included (area,
-bug fix or not). Merge it with **Create a merge commit** (the only method `production` allows;
-squashing would make `production` drift from `main`). About 20 minutes later the build is live.
-You can also open the PR by hand (base `production`, compare `main`). `DRY_RUN=1 bash
-scripts/release-pr.sh` only prints what would go in. The script runs on the laptop with your own
-login because GitHub Actions in this repo is not allowed to open PRs.
+**To release:** on GitHub, **Pull requests → New pull request**, set **base: `production`** and
+**compare: `main`**, and click **Create pull request** (leave the title and description as they
+are). Within seconds `release-pr.yml` fills it in:
+
+- **Title:** "Release: <date> (N PRs)", unless you typed your own title.
+- **Description:** what merging does, and a table of every PR included (area, bug fix or not).
+  Anything you write below the table is kept. While the PR is open, the table updates by itself
+  whenever more PRs are merged into `main`.
+- **Check "Releases come from main":** fails for a PR into `production` from any other branch, and
+  the ruleset then blocks merging it.
+
+Merge it with **Create a merge commit** (the only method `production` allows; squashing would make
+`production` drift from `main`). About 20 minutes later the build is live. To see what the next
+release would contain without opening a PR: `git fetch origin --tags && bash scripts/release-summary.sh`.
 
 Never merge `production` back into `main`, and never change `production` any other way: it only
 ever receives `main`.
@@ -538,8 +547,8 @@ players get new builds right away.
 1. On GitHub, delete the bad release (and its tag), so the previous build is "latest" again.
 2. On the VPS: `cd /opt/to-the-top && docker compose exec deploy /app/fetch.sh`
 
-To fix forward instead, revert the bad PR on GitHub (into `main`), then release (`bash
-scripts/release-pr.sh` and merge).
+To fix forward instead, revert the bad PR on GitHub (into `main`), then release (open a PR from
+`main` into `production` and merge it).
 
 ### Server security
 
@@ -584,8 +593,9 @@ secret `DEPLOY_WEBHOOK_SECRET`.
      `approved` to re-plan.
 8. **After merging:** `git switch main && git pull` in your own copy. Now and then, update the
    **Current state** section of `CLAUDE.md` (through a PR).
-9. **Release when `main` is ready:** playtest `main` in Unity, then `bash scripts/release-pr.sh` and
-   merge the release PR (merge commit). The build is live at <https://game.amrap.tech> about 20
+9. **Release when `main` is ready:** playtest `main` in Unity, then open a PR on GitHub with base
+   `production` and compare `main`, check the list of included PRs that appears in it, and merge
+   it (merge commit). The build is live at <https://game.amrap.tech> about 20
    minutes later, with release notes for everything since the last release.
 
 GitHub doesn't notify you about your own actions, and the orchestrator acts as you. So for
@@ -816,8 +826,8 @@ imported as a single sprite.
 | Resume it | `systemctl --user start agent-orchestrator.timer` |
 | When is the next check? | `systemctl --user list-timers agent-orchestrator.timer` |
 | Run the tests yourself | `~/Unity/Hub/Editor/6000.3.29f1/Editor/Unity -batchmode -nographics -projectPath ~/Projects/to-the-top -runTests -testPlatform EditMode -testResults /tmp/results.xml -logFile -` (Editor closed) |
-| Release `main` to players | `bash scripts/release-pr.sh`, then merge the PR with **Create a merge commit** |
-| What would the next release contain? | `DRY_RUN=1 bash scripts/release-pr.sh` |
+| Release `main` to players | New pull request: base `production`, compare `main`; merge it with **Create a merge commit** |
+| What would the next release contain? | `git fetch origin --tags && bash scripts/release-summary.sh` |
 | Rebuild and redeploy `production` without a release | Actions → **Build and deploy WebGL** → **Run workflow** |
 | Watch deploys on the server | `ssh root@game.amrap.tech 'cd /opt/to-the-top && docker compose logs -f deploy'` |
 | Fetch the latest build by hand | `ssh root@game.amrap.tech 'cd /opt/to-the-top && docker compose exec deploy /app/fetch.sh'` |
@@ -904,9 +914,11 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 | Deploy: activation "Invalid Credential" | Wrong CI password, a social (Google) login, 2FA on, or a new-device email waiting | Check the CI Unity account; update the secrets; rerun |
 | Deploy: image "not found" | GameCI image version mismatch | Check `containerRegistryImageVersion` against Docker Hub's `unityci/editor` tags |
 | Release published but the site didn't change | Notification failed, or the browser cached the page | Check the "Notify the VPS" step; fetch by hand (cheat sheet); hard-refresh |
-| Merged a PR but game.amrap.tech didn't change | Expected: PRs into `main` aren't built; only releases are | `bash scripts/release-pr.sh` and merge the release PR |
+| Merged a PR but game.amrap.tech didn't change | Expected: PRs into `main` aren't built; only releases are | Open a PR from `main` into `production` and merge it |
 | The release PR's merge button says the method isn't allowed | `production` only accepts **Create a merge commit** | Pick "Create a merge commit" in the merge button's menu |
-| `release-pr.sh`: "nothing to release" | `production` already has everything on `main` | Merge some PRs into `main` first |
+| GitHub says "production is up to date with main" when opening the release PR | `production` already has everything on `main` | Merge some PRs into `main` first |
+| The release PR has no table after a minute | `release-pr.yml` didn't run or failed (a GitHub hiccup, or the PR doesn't come from `main`) | Check the PR's checks; close and reopen the PR to run it again |
+| Check "Releases come from main" failed | The PR merges another branch into `production` | Close it; merge that work into `main`, then open the release PR from `main` |
 | Patch notes are a raw list | Claude's notes step failed: often the Pro limit; before build 16, always, because the Unity step left `~/.local` owned by root (`EACCES` in the step log), now fixed by the "Give the runner its home folder back" step | Edit the release text by hand if you want; the build itself is fine |
 
 ---
