@@ -68,9 +68,9 @@ namespace Game.EditorTools.SceneBuilders
             for (int i = 0; i < 3; i++)
             {
                 SceneBuilderKit.AddButton(panel, "Slot" + i, "Empty slot",
-                                          new Vector2(-80f, ys[i]), new Vector2(700f, 120f));
+                                          new Vector2(-110f, ys[i]), new Vector2(700f, 120f));
                 SceneBuilderKit.AddButton(panel, "Delete" + i, "Delete",
-                                          new Vector2(420f, ys[i]), new Vector2(200f, 120f));
+                                          new Vector2(360f, ys[i]), new Vector2(200f, 120f));
             }
             var back = SceneBuilderKit.AddButton(panel, "BackButton", "Back",
                                                  new Vector2(-800f, 440f), new Vector2(220f, 80f));
@@ -84,7 +84,7 @@ namespace Game.EditorTools.SceneBuilders
             SceneBuilderKit.AddInputField(panel, "NameField", "Run name (1-16)",
                                           new Vector2(-300f, 200f), new Vector2(600f, 90f));
 
-            var portrait = NewCenteredRect(panel, "ClassPortrait", new Vector2(500f, 150f), new Vector2(200f, 200f));
+            var portrait = NewCenteredRect(panel, "ClassPortrait", new Vector2(600f, 150f), new Vector2(200f, 200f));
             portrait.gameObject.AddComponent<UnityEngine.UI.Image>().color = new Color(0.5f, 0.5f, 0.5f);
 
             var list = NewCenteredRect(panel, "ClassList", new Vector2(-300f, -30f), new Vector2(800f, 300f));
