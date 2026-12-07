@@ -21,7 +21,9 @@ has_area() { gh "$kind" view "$n" --json labels --jq '[.labels[].name] | any(. =
 
 if [[ "$kind" == pr ]]; then
   branch=$(gh pr view "$n" --json headRefName -q .headRefName)
-  if [[ "$branch" == agent/* ]]; then
+  if [[ "$branch" == main ]]; then
+    echo "#$n is a release PR (main -> production): no area label"; exit 0
+  elif [[ "$branch" == agent/* ]]; then
     area=product
   elif [[ "$branch" == pipeline/* ]]; then
     area=pipeline

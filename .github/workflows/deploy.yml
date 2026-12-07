@@ -1,12 +1,13 @@
 name: Build and deploy WebGL
 
-# Every merge to main (= an approved merge request): build the game for WebGL, write patch
-# notes for everything merged since the last build, publish both as release build-N, then
-# tell the VPS (game.amrap.tech) to fetch it. The VPS also checks at boot and daily, so a
+# Every merge to production (= a release PR from main): build the game for WebGL, write patch
+# notes for everything merged into main since the last build, publish both as release build-N,
+# then tell the VPS (game.amrap.tech) to fetch it. Feature PRs merge into main without building. The VPS also checks at boot and daily, so a
 # missed notification is caught up later. See README.md "Deployment workflow".
 on:
   push:
-    branches: [main]
+    branches: [production]
+  # "Run workflow" always rebuilds production, whichever branch the menu shows.
   workflow_dispatch:
 
 # A newer merge supersedes a build still running: only the latest one matters.
@@ -31,8 +32,12 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
+          ref: production    # what's released; a manual run on another branch still builds this
           lfs: true
           fetch-depth: 0     # full history + tags: patch notes compare against the last build-* tag
+
+      - name: The commit being released
+        run: echo "SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Cache Unity Library (faster rebuilds)
         uses: actions/cache@v6
@@ -91,7 +96,8 @@ jobs:
             --allowedTools "Read,Write,Glob,Grep"
           prompt: |
             Write the patch notes for build-${{ github.run_number }} of the 2D Unity game "To the top".
-            Read raw-notes.md (everything merged since the previous build) and CLAUDE.md (what the
+            Read raw-notes.md (every PR merged into main since the previous build, released together
+            through one main -> production release PR) and CLAUDE.md (what the
             game is). Use only facts from those files; never invent features. Write patch-notes.md:
 
             ## Highlights
@@ -125,9 +131,9 @@ jobs:
             echo "::warning::Claude's patch notes were unavailable; publishing the raw change list instead."
             cp raw-notes.md release-notes.md
           fi
-          printf '\n---\nWebGL build of %s, live at https://game.amrap.tech\n' "${GITHUB_SHA::7}" >> release-notes.md
+          printf '\n---\nWebGL build of %s, live at https://game.amrap.tech\n' "${SHA::7}" >> release-notes.md
           gh release create "build-${{ github.run_number }}" webgl.zip \
-            --target "$GITHUB_SHA" \
+            --target "$SHA" \
             --title "Build ${{ github.run_number }}" \
             --notes-file release-notes.md \
             --latest
@@ -136,7 +142,7 @@ jobs:
         env:
           SECRET: ${{ secrets.DEPLOY_WEBHOOK_SECRET }}
         run: |
-          body="{\"tag\":\"build-${{ github.run_number }}\",\"sha\":\"$GITHUB_SHA\"}"
+          body="{\"tag\":\"build-${{ github.run_number }}\",\"sha\":\"$SHA\"}"
           sig=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$SECRET" -hex | awk '{print $NF}')
           curl -fsS --retry 5 --retry-all-errors --retry-delay 15 -X POST \
             -H "Content-Type: application/json" \
