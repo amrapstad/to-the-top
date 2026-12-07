@@ -12,6 +12,7 @@ namespace Game.Tests.EditMode
         {
             Assert.AreEqual("Login", SceneNames.Login);
             Assert.AreEqual("MainMenu", SceneNames.MainMenu);
+            Assert.AreEqual("RunSelect", SceneNames.RunSelect);
             Assert.AreEqual("Game", SceneNames.Game);
             Assert.AreEqual("Leaderboard", SceneNames.Leaderboard);
         }

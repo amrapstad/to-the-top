@@ -6,6 +6,7 @@ namespace Game.Core
     {
         public const string Login = "Login";
         public const string MainMenu = "MainMenu";
+        public const string RunSelect = "RunSelect";
         public const string Game = "Game";
         public const string Leaderboard = "Leaderboard";
     }

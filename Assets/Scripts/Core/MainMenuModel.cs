@@ -5,7 +5,7 @@ namespace Game.Core {
         public static string Resolve(MenuOption option) {
             switch (option) {
                 case MenuOption.Play:
-                    return SceneNames.Game;
+                    return SceneNames.RunSelect;
                 case MenuOption.Leaderboard:
                     return SceneNames.Leaderboard;
                 default:
