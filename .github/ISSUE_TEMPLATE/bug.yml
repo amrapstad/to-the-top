@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in the game doesn't work as it should. Claude writes a fix spec for you to approve.
+title: "Bug: "
+labels: ["idea", "product", "bug"]
+body:
+  - type: input
+    id: feature
+    attributes:
+      label: Which feature?
+      description: >-
+        The issue that built it, e.g. #18 (type # to search; closed `product` issues and the patch
+        notes list them). Several are fine. Write "not sure" if you don't know.
+      placeholder: "#18"
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+      description: What you saw, as exactly as you can.
+      placeholder: Deleting slot 2 also cleared slot 3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen?
+      placeholder: Only slot 2 is cleared; slot 3 keeps its run.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: From starting the game. These become the regression test.
+      placeholder: |
+        1. Sign in and fill all 3 slots
+        2. Delete slot 2
+        3. Go back and reopen the Saved Runs menu
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: The build you played (the newest one under Releases, e.g. "Build 15"), or "Editor" if you saw it in Unity.
+      placeholder: Build 15
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or errors (optional)
+      description: >-
+        Drag in a screenshot or video. In the browser, F12 → Console shows errors; paste any red
+        lines here.

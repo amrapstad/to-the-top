@@ -48,6 +48,10 @@ jobs:
             gh issue view P --comments and start the Overview with "Part of #P (<P's title>)" and which
             parts are done, from P's "<!-- epic-children -->" comment and the parts' states.
 
+            If that issue has the label `bug`, it's a bug fix: start the Overview with "Fixes a bug in #N
+            (<that feature's title>): <the bug in a few words>", and add a "## Root cause" section after
+            the Overview: what was wrong in the code, and the regression test that now guards it.
+
             Check the diff against the spec and plan yourself. Write body.md:
 
             Closes #N

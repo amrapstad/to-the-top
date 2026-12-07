@@ -47,7 +47,11 @@ for n in "${PRS[@]}"; do
   area=$(jq -r '[.labels[].name | select(. == "product" or . == "pipeline")][0] // empty' <<<"$pr")
   [[ -z "$area" ]] && area=$([[ $branch == agent/* ]] && echo product || echo pipeline)
   echo "- Area: $area$([[ $area == pipeline ]] && echo ' (how the game is built, not a game change)')"
-  [[ -n "$issue" ]] && echo "- Closes issue #$issue: $(gh issue view "$issue" --json title -q .title 2>/dev/null || echo '?')"
+  if [[ -n "$issue" ]]; then
+    echo "- Closes issue #$issue: $(gh issue view "$issue" --json title -q .title 2>/dev/null || echo '?')"
+    gh issue view "$issue" --json labels -q '[.labels[].name] | any(. == "bug")' 2>/dev/null | grep -q true \
+      && echo "- Type: bug fix (goes under Improvements and fixes)"
+  fi
   echo
   # The PR body: for agent PRs this is Claude's review summary (Overview, What changed, ...).
   # Capped so one huge PR can't crowd out the rest.
