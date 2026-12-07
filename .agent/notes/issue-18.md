@@ -166,3 +166,5 @@ The compiler reported `CS0200: Property or indexer 'RunSelectModel.Slots' cannot
 | `Assets/Scripts/Core/RunSelectModel.cs` | Fixed — changed `{ get; }` to `{ get; private set; }` on Slots property |
 
 # End of notes for #18
+
+## Subtask 9: UGS Cloud Save wrapper
