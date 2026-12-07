@@ -199,7 +199,7 @@ needs-human and add backlog to let the pipeline try again from scratch.
 ```
 
 The reasons are: a subtask still fails, the run was interrupted (crash, reboot, sleep), the local
-agent couldn't start, the orchestrator hit an error, or the art stage failed. If you ever see
+agent couldn't start, the orchestrator hit an error, the art stage failed, or the spec run failed. If you ever see
 `needs-human` without such a comment, that's a bug.
 
 Only one issue is ever `in-progress`. While it is, you can keep writing and approving ideas; they
@@ -948,6 +948,7 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 | `art-approved` answers "no generated art" | There's no `art/issue-N` branch yet | Add `approved` to the spec to start the art stage |
 | A PR or issue has the wrong area label | The automatic rule guessed from its branch or files | Swap `product`/`pipeline` by hand; it's never changed back |
 | A fix spec blames the wrong code | The report didn't give Claude enough to go on, or the cause is somewhere unexpected | Comment what you know (e.g. "it only happens after signing out") and `/refine` |
+| `needs-human` with "the spec run failed" | Claude stopped without writing a spec, hit an error, or the usage limit | Comment `/refine`; the run log shows Claude's messages |
 | A pipeline issue got no spec | On purpose: issues labeled `pipeline` skip the spec, art and plan workflows | Do it with Claude Code on the laptop; for a game feature use the Idea form |
 | Comment "PR #X was merged, but it didn't close the issue" | The PR description had no `Closes #N`; the safety net closed the issue | Nothing to do; labels are cleared and waiting parts unblocked |
 | `/split` answers "can't be split again" | It's a part of a split part (two levels is the limit) | Shrink its scope (comment what to leave out, `/refine`), or approve it as one bigger PR |
