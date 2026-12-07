@@ -880,7 +880,10 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 - **Token expiry:** the orchestrator's fine-grained token expires on the date you chose. Make a
   new one (same settings) and replace `GH_TOKEN` in the env file.
 - **Local model:** `qwen3.6:35b` (MoE, about 3B active parameters) runs at about 42 tokens/s on
-  this laptop, almost all on the GPU. It was chosen in a benchmark on 2026-12-05 against
+  this laptop. The 22 GB model doesn't fit in the GPU's 8 GB: about 7 GB runs on the GPU and the
+  rest is served from RAM (~28 GB in all), which works because only ~3B parameters are used per
+  token. `ollama ps` under-reports this ("5 GB, 96% GPU"); check `nvidia-smi` and
+  `ps -o rss= -C llama-server` instead. It was chosen in a benchmark on 2026-12-05 against
   `qwen3-coder:30b`, `qwen3.8:27b` and `qwen3-coder-next`: 6 C# tasks with hidden tests, where it
   was the only model to pass all 6 without the Claude fallback, and the fastest (28 min).
   To try another model, `ollama pull <model>` and change `LLM_MODEL`.
