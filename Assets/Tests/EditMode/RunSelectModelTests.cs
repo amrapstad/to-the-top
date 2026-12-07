@@ -24,6 +24,18 @@ namespace Game.Tests.EditMode
             SelectedRun.Clear();
         }
 
+        // 0. Constructor_StateIsLoading_BeforeLoadAsync
+        [Test]
+        public void Constructor_StateIsLoading_BeforeLoadAsync()
+        {
+            Assert.AreEqual(RunSelectState.Loading, _model.State);
+            Assert.IsNull(_model.Slots.Get(0));
+            Assert.IsNull(_model.Slots.Get(1));
+            Assert.IsNull(_model.Slots.Get(2));
+            Assert.AreEqual(0, _model.Slots.Count);
+            Assert.AreEqual("", _model.Message);
+        }
+
         // 1. Load_Empty_ShowsSlotsAndCanEdit
         [Test]
         public async Task Load_Empty_ShowsSlotsAndCanEdit()
