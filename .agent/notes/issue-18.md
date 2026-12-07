@@ -73,3 +73,27 @@ Created `RunSlots.cs` (Core) and `RunSlotsTests.cs` (EditMode).
 | `Assets/Tests/EditMode/RunSlotsTests.cs` | Created — 11 tests matching spec exactly |
 
 
+
+## Subtask 5: Save service interface and RunSlotsStore
+
+### Implementation (completed)
+Created `ISaveService` interface, `RunSlotsStore`, `FakeSaveService` test helper, and `RunSlotsStoreTests`.
+
+**Design decisions:**
+- `ISaveService` is a minimal interface with only the two async methods needed by `RunSlotsStore`. No additional operations are required now; it can grow if later systems (leaderboard entries, etc.) need their own save paths.
+- `RunSlotsStore.LoadAsync()` passes `null` JSON directly to `RunSlots.FromJson()`, which already handles null gracefully by returning an empty slots object — no extra null check needed. This keeps the store thin (under 30 lines total).
+- `RunSlotsStore.SaveAsync()` delegates all serialization to `slots.ToJson()`. Exceptions from the underlying service propagate upward without being caught, matching the spec requirement ("exceptions from the service propagate").
+- `FakeSaveService.LoadAsync` returns `null` for a missing key (via `Dictionary.TryGetValue`) so `Load_NoData_Empty` test works as specified. This mirrors how real UGS cloud save would behave when no data exists for a key yet.
+- `Task.FromException<string>` is used for the failed-load path (async-native exception throwing), while `throw new InvalidOperationException()` is used for the failed-save path which is synchronous — matching the spec's distinction between "LoadAsync throws" and "SaveAsync throws".
+
+**Tests written:** 5 tests matching all 5 specified names and expected values exactly.
+
+### Files changed
+| File | Action |
+|---|---|
+| `Assets/Scripts/Core/ISaveService.cs` | Created — interface with LoadAsync/SaveAsync |
+| `Assets/Scripts/Core/RunSlotsStore.cs` | Created — sealed class with const Key, ctor(ISaveService), LoadAsync, SaveAsync |
+| `Assets/Tests/EditMode/FakeSaveService.cs` | Created — test helper with Data dict, FailLoad/FailSave flags |
+| `Assets/Tests/EditMode/RunSlotsStoreTests.cs` | Created — 5 tests matching spec exactly |
+
+# End of notes for #18
