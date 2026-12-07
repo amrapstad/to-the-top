@@ -50,7 +50,7 @@ jobs:
         run: >-
           gh issue edit "$ISSUE" --add-label refining --remove-label needs-approval
           --remove-label art-review --remove-label art-approved --remove-label needs-split
-          --remove-label blocked
+          --remove-label blocked --remove-label needs-human
 
       - name: Inspect attached art
         # Reads the .aseprite files (usually zipped) attached to the issue, so Claude sees their
@@ -72,6 +72,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          show_full_output: true      # Claude's messages in the log, to see why a run went wrong
           claude_args: >-
             --model sonnet
             --max-turns 30
@@ -187,12 +188,33 @@ jobs:
             **Open questions:** only what blocks (e.g. the report can't be matched to the code: ask for
             the missing detail); suggest a default answer for each.
 
-            Keep it under 500 words. Only write spec.md; don't post it and don't add a "Your turn" or
-            next-steps section: the next step posts it with the owner's options added at the end.
+            Keep it under 500 words.
+
+            YOUR RESULT IS THE FILE spec.md. Create it with the Write tool in the current directory;
+            the job fails if spec.md doesn't exist when you stop, and nothing you say in chat reaches
+            the owner. Don't post it yourself and don't add a "Your turn" or next-steps section: the
+            next step posts spec.md with the owner's options added at the end. If you can't write a
+            proper spec (the issue is unclear), still write spec.md: the format above with your best
+            reading, and the blocking questions under Open questions.
 
       - name: Post the spec with the owner's options
         # Appends "Your turn" (approve / change / split / drop ..., depending on the kind of spec).
         run: bash scripts/post-spec.sh "$ISSUE" spec.md
+
+      - name: Report a failed spec run
+        # Never leave the issue stuck on `refining` without a word.
+        if: failure()
+        run: |
+          {
+            echo "<!-- needs-human -->"
+            echo "### Needs you: the spec run failed"
+            echo
+            echo "**What happened:** writing the spec for this issue didn't finish (Claude stopped without a spec, hit an error, or the usage limit was reached). [Run log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+            echo
+            echo "**What to do:** comment \`/refine\` to try again. If it was the usage limit, wait for the reset first."
+          } > failed.md
+          gh issue comment "$ISSUE" --body-file failed.md
+          gh issue edit "$ISSUE" --remove-label refining --add-label needs-human
 
       - name: Ready for approval (or for a split)
         run: |
