@@ -4,8 +4,8 @@ using NUnit.Framework;
 namespace Game.Tests.EditMode {
     public class MainMenuModelTests {
         [Test]
-        public void Resolve_Play_ReturnsGameScene() {
-            Assert.AreEqual(SceneNames.Game, MainMenuModel.Resolve(MenuOption.Play));
+        public void Resolve_Play_ReturnsRunSelectScene() {
+            Assert.AreEqual(SceneNames.RunSelect, MainMenuModel.Resolve(MenuOption.Play));
         }
 
         [Test]

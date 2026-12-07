@@ -97,3 +97,23 @@ Created `ISaveService` interface, `RunSlotsStore`, `FakeSaveService` test helper
 | `Assets/Tests/EditMode/RunSlotsStoreTests.cs` | Created — 5 tests matching spec exactly |
 
 # End of notes for #18
+
+## Subtask 6: RunSelect scene name and Play target
+
+### Implementation (completed)
+Added `RunSelect` constant to `SceneNames` and wired the Play menu option to resolve to it.
+
+**Decisions:**
+- Placed `RunSelect` between `MainMenu` and `Game` in `SceneNames` to reflect the login→main-menu→run-select→game flow order. This is purely organizational — no functional impact since all accesses are via named constants.
+- Changed `MainMenuModel.Resolve(MenuOption.Play)` to return `SceneNames.RunSelect` instead of `SceneNames.Game`. The Play button on the main menu now navigates through the new Run Select screen before the Game scene, matching the user story ("pick one of 3 saved runs after clicking Play").
+- Renamed test from `Resolve_Play_ReturnsGameScene` to `Resolve_Play_ReturnsRunSelectScene` and updated its assertion. No need for a separate "old value" test — this is a deliberate behavioral change per the spec.
+
+### Files changed
+| File | Action |
+|---|---|
+| `Assets/Scripts/Core/SceneNames.cs` | Added `public const string RunSelect = "RunSelect"` |
+| `Assets/Scripts/Core/MainMenuModel.cs` | Changed Play case to return `SceneNames.RunSelect` |
+| `Assets/Tests/EditMode/MainMenuModelTests.cs` | Renamed test + updated assertion |
+| `Assets/Tests/EditMode/SceneNamesTests.cs` | Added `RunSelect` check in `Names_AreExpected` (did not touch `RequiresScenes`) |
+
+# End of notes for #18
