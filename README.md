@@ -871,7 +871,7 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 | Deploy: activation "Invalid Credential" | Wrong CI password, a social (Google) login, 2FA on, or a new-device email waiting | Check the CI Unity account; update the secrets; rerun |
 | Deploy: image "not found" | GameCI image version mismatch | Check `containerRegistryImageVersion` against Docker Hub's `unityci/editor` tags |
 | Release published but the site didn't change | Notification failed, or the browser cached the page | Check the "Notify the VPS" step; fetch by hand (cheat sheet); hard-refresh |
-| Patch notes are a raw list | Claude's notes step failed (often the Pro limit) | Edit the release text by hand if you want; the build itself is fine |
+| Patch notes are a raw list | Claude's notes step failed: often the Pro limit; before build 16, always, because the Unity step left `~/.local` owned by root (`EACCES` in the step log), now fixed by the "Give the runner its home folder back" step | Edit the release text by hand if you want; the build itself is fine |
 
 ---
 

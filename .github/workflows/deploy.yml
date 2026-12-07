@@ -71,6 +71,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/patch-notes-input.sh "build-${{ github.run_number }}" > raw-notes.md
 
+      - name: Give the runner its home folder back
+        # The Unity build runs in Docker as root and leaves ~/.local owned by root, so Claude Code
+        # can't create its state folders there ("EACCES: permission denied, mkdir ~/.local/...") and
+        # the patch notes fall back to the raw list.
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" "$HOME/.local" "$HOME/.config" 2>/dev/null || true
+          mkdir -p "$HOME/.local/state" "$HOME/.local/share" "$HOME/.config"
+
       - name: Claude writes the patch notes
         id: notes
         continue-on-error: true   # never block a deploy on its notes; raw notes are the fallback
