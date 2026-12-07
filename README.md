@@ -1,8 +1,9 @@
 # To the top
 
 A 2D game made in Unity 6, built with an AI-assisted pipeline: you describe features as GitHub
-issues, AI agents write the spec, plan and code, and every merge to `main` is built and
-deployed automatically.
+issues, AI agents write the spec, plan and code, and PRs merge into `main`. When you decide to
+release, one release PR from `main` to `production` builds the game, deploys it and writes the
+release notes for everything in it.
 
 **Play it:** <https://game.amrap.tech> &nbsp;·&nbsp; **Builds and patch notes:** [Releases](../../releases)
 
@@ -23,7 +24,9 @@ deployed automatically.
 
 ## The big picture
 
-Three places do the work, and you approve twice: once for the **spec**, once for the **merge**.
+Three places do the work, and you approve twice per feature: once for the **spec**, once for the
+**merge** into `main`. Releasing to players is a separate, third decision: the **release PR** from
+`main` to `production` (see [Branches and releases](#branches-and-releases)).
 When an idea asks for generated art, there is a third approval in between: the **art**.
 An idea too big for one PR is first **split** into parts (you approve the split), and each part
 then goes through this flow on its own.
@@ -63,7 +66,7 @@ flowchart LR
 | **Local model** (Qwen via OpenHands) | Your laptop, in Docker | Writes the code, one small subtask at a time |
 | **Claude Code fallback** | Your laptop | Takes over a subtask the local model fails twice |
 | **Unity** | Your laptop | Compiles and runs EditMode tests after every subtask |
-| **GameCI** | GitHub Actions | Builds the WebGL version of the game on every merge |
+| **GameCI** | GitHub Actions | Builds the WebGL version of the game on every release (merge into `production`) |
 | **Caddy + deploy listener** | Hostinger VPS | Serves the game over HTTPS and swaps in new builds |
 
 Claude's work on GitHub counts against your Claude Pro limits. The local model does the long,
@@ -151,7 +154,7 @@ stateDiagram-v2
     in_progress --> in_review: All subtasks pass, PR opens
     in_progress --> needs_human: A subtask still fails
     needs_human --> backlog: You fix it and re-queue
-    in_review --> [*]: You merge (issue closes, build deploys)
+    in_review --> [*]: You merge into main (issue closes; players get it with the next release)
 ```
 
 | Label | Meaning | Whose turn |
@@ -404,7 +407,7 @@ with "Part of #N" and which parts are done.
 | Spec and plan workflows only start for the repo owner | Strangers' issues spending your Claude quota (the repo is public) |
 | `/split` only works for the owner and creates at most 8 parts; parts only unblock when their dependencies were closed as completed | A runaway split, or a rejected part releasing the parts built on it |
 | PR summary only runs for this repo's own `agent/` branches | PRs from forks starting it |
-| Ruleset "Protect main": PRs only, no force-push, no deletion | Anything, including an agent, pushing straight to `main` |
+| Rulesets "Protect main" and "Protect production": PRs only, no force-push, no deletion; `production` takes merge commits only | Anything, including an agent, pushing straight to `main`, or a release that doesn't match `main` |
 | `pre-push` hook in the agent clone | The orchestrator pushing anything but `agent/*` |
 | Fine-grained token for the orchestrator (this repo only; code, issues, PRs) | A leak exposing your other repos or account settings |
 | Local model runs in Docker with only the agent clone mounted | The model touching the rest of the laptop |
@@ -416,8 +419,34 @@ with "Part of #N" and which parts are done.
 
 ## Deployment workflow
 
-Every merge to `main` (an approved merge request) becomes a new live build with patch notes,
-without any manual step.
+### Branches and releases
+
+```
+agent/issue-N ──┐
+pipeline/...  ──┼──► main ──(release PR, when you decide)──► production ──► build, deploy, release notes
+art/issue-N   ──┘   (every feature PR)                       (deploy.yml)
+```
+
+| Branch | What lands there | What happens |
+|---|---|---|
+| `main` (default) | Every feature, bug fix and pipeline PR | Issues close, parts of a split idea unblock, the laptop branches from it. **No build.** |
+| `production` | Only release PRs from `main` | Build WebGL, publish release `build-N` with patch notes for every PR since the last release, deploy to game.amrap.tech |
+
+So you can merge several features into `main`, playtest them together in Unity, and release them
+as one build with one set of release notes.
+
+**To release:** from the project folder, run `bash scripts/release-pr.sh`. It opens a PR from
+`main` to `production` titled "Release: <date> (N PRs)", with a table of every PR included (area,
+bug fix or not). Merge it with **Create a merge commit** (the only method `production` allows;
+squashing would make `production` drift from `main`). About 20 minutes later the build is live.
+You can also open the PR by hand (base `production`, compare `main`). `DRY_RUN=1 bash
+scripts/release-pr.sh` only prints what would go in. The script runs on the laptop with your own
+login because GitHub Actions in this repo is not allowed to open PRs.
+
+Never merge `production` back into `main`, and never change `production` any other way: it only
+ever receives `main`.
+
+Every merge into `production` becomes a new live build with patch notes, without any manual step.
 
 ```mermaid
 sequenceDiagram
@@ -427,7 +456,7 @@ sequenceDiagram
     participant VPS as VPS (Caddy + listener)
     participant P as Players
 
-    You->>GH: Merge a PR into main
+    You->>GH: Merge the release PR (main into production)
     GH->>GH: Build WebGL (GameCI, Unity 6000.3.29f1)
     GH->>GH: Collect changes since last build
     GH->>GH: Claude writes patch notes
@@ -443,23 +472,23 @@ sequenceDiagram
 | Step | What happens |
 |---|---|
 | Free disk space | Removes unused SDKs from the runner so the Unity image fits |
-| Checkout | Full history and tags (needed for the patch notes), with Git LFS |
+| Checkout | `production`, with full history and tags (needed for the patch notes) and Git LFS. A manual **Run workflow** also builds `production`, whichever branch the menu shows |
 | Cache Unity Library | Restores Unity's import cache, which makes rebuilds much faster |
 | Build WebGL | GameCI (`game-ci/unity-builder@v6`, image version 4, CLI pinned) activates a Unity Personal licence from the `UNITY_EMAIL` / `UNITY_PASSWORD` secrets, builds, and returns the seat |
 | Zip the build | Packs `build/WebGL/to-the-top` into `webgl.zip` |
-| Collect what changed | `scripts/patch-notes-input.sh` lists merged PRs, C# files and classes added, and package changes since the previous `build-*` tag |
+| Collect what changed | `scripts/patch-notes-input.sh` lists every PR merged into `main` since the previous `build-*` tag (skipping the release PR itself), the C# files and classes added, and package changes |
 | Claude writes the patch notes | Turns that list into readable patch notes (see below). Never blocks a deploy |
 | Publish release | Creates release `build-N` with `webgl.zip` and the patch notes, marked latest |
 | Notify the VPS | Sends a signed request to `https://game.amrap.tech/hooks/deploy`, retrying up to 5 times |
 
 A first build takes about 20–25 minutes; later builds are faster thanks to the cache. If you merge
-again while a build is running, the older build is cancelled and the newer one includes both
-changes. The Actions minutes are free because the repo is public.
+another release while a build is running, the older build is cancelled and the newer one includes
+both. The Actions minutes are free because the repo is public.
 
 ### Patch notes
 
-Each release's description is its patch notes, covering **everything merged since the previous
-build**:
+Each release's description is its patch notes, covering **every PR merged into `main` since the
+previous build**, combined into one set of notes:
 
 | Section | Content |
 |---|---|
@@ -509,8 +538,8 @@ players get new builds right away.
 1. On GitHub, delete the bad release (and its tag), so the previous build is "latest" again.
 2. On the VPS: `cd /opt/to-the-top && docker compose exec deploy /app/fetch.sh`
 
-To fix forward instead, revert the bad PR on GitHub and merge the revert; that deploys like any
-other merge.
+To fix forward instead, revert the bad PR on GitHub (into `main`), then release (`bash
+scripts/release-pr.sh` and merge).
 
 ### Server security
 
@@ -548,14 +577,16 @@ secret `DEPLOY_WEBHOOK_SECRET`.
    ```
    Open the project in Unity, do the summary's manual steps, and play.
 7. **Decide:**
-   - **Good:** merge the PR. The issue closes, and the new build is live at
-     <https://game.amrap.tech> about 20 minutes later, with patch notes on the release.
+   - **Good:** merge the PR into `main`. The issue closes; nothing is built yet.
    - **Small fix needed:** comment `@claude <what to fix>` on the PR. Claude pushes to the same
      branch (this uses Pro quota).
    - **Wrong direction:** close the PR, comment on the issue what you want instead, and add
      `approved` to re-plan.
 8. **After merging:** `git switch main && git pull` in your own copy. Now and then, update the
    **Current state** section of `CLAUDE.md` (through a PR).
+9. **Release when `main` is ready:** playtest `main` in Unity, then `bash scripts/release-pr.sh` and
+   merge the release PR (merge commit). The build is live at <https://game.amrap.tech> about 20
+   minutes later, with release notes for everything since the last release.
 
 GitHub doesn't notify you about your own actions, and the orchestrator acts as you. So for
 `in-review` and `needs-human`, check the issue labels or the orchestrator log rather than waiting
@@ -785,7 +816,9 @@ imported as a single sprite.
 | Resume it | `systemctl --user start agent-orchestrator.timer` |
 | When is the next check? | `systemctl --user list-timers agent-orchestrator.timer` |
 | Run the tests yourself | `~/Unity/Hub/Editor/6000.3.29f1/Editor/Unity -batchmode -nographics -projectPath ~/Projects/to-the-top -runTests -testPlatform EditMode -testResults /tmp/results.xml -logFile -` (Editor closed) |
-| Rebuild and redeploy without a merge | Actions → **Build and deploy WebGL** → **Run workflow** |
+| Release `main` to players | `bash scripts/release-pr.sh`, then merge the PR with **Create a merge commit** |
+| What would the next release contain? | `DRY_RUN=1 bash scripts/release-pr.sh` |
+| Rebuild and redeploy `production` without a release | Actions → **Build and deploy WebGL** → **Run workflow** |
 | Watch deploys on the server | `ssh root@game.amrap.tech 'cd /opt/to-the-top && docker compose logs -f deploy'` |
 | Fetch the latest build by hand | `ssh root@game.amrap.tech 'cd /opt/to-the-top && docker compose exec deploy /app/fetch.sh'` |
 | Pause the GitHub side | Actions tab → disable the workflows |
@@ -871,6 +904,9 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 | Deploy: activation "Invalid Credential" | Wrong CI password, a social (Google) login, 2FA on, or a new-device email waiting | Check the CI Unity account; update the secrets; rerun |
 | Deploy: image "not found" | GameCI image version mismatch | Check `containerRegistryImageVersion` against Docker Hub's `unityci/editor` tags |
 | Release published but the site didn't change | Notification failed, or the browser cached the page | Check the "Notify the VPS" step; fetch by hand (cheat sheet); hard-refresh |
+| Merged a PR but game.amrap.tech didn't change | Expected: PRs into `main` aren't built; only releases are | `bash scripts/release-pr.sh` and merge the release PR |
+| The release PR's merge button says the method isn't allowed | `production` only accepts **Create a merge commit** | Pick "Create a merge commit" in the merge button's menu |
+| `release-pr.sh`: "nothing to release" | `production` already has everything on `main` | Merge some PRs into `main` first |
 | Patch notes are a raw list | Claude's notes step failed: often the Pro limit; before build 16, always, because the Unity step left `~/.local` owned by root (`EACCES` in the step log), now fixed by the "Give the runner its home folder back" step | Edit the release text by hand if you want; the build itself is fine |
 
 ---
