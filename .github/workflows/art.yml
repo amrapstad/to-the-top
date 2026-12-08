@@ -133,7 +133,9 @@ jobs:
 
             Read first:
             - scripts/pixelart.py: the API is explained at the top (Sprite, Canvas, colors, save).
-            - art-src/style.json: the palette (use its color names) and the style rules. Follow them.
+            - art-src/style.json: the palette (use its color names), the shared rules, and `styles`
+              (world and effects), each with its own palette and rules.
+            - art-src/ART-DIRECTION.md: the art direction with do/don't examples.
             - issue.md: the issue with all comments. Use the LATEST comment containing
               "<!-- refined-spec -->": its Visuals table and its **Art to generate** section, one brief
               per asset (path, size, tags, look). Owner comments after the spec override it.
@@ -144,6 +146,12 @@ jobs:
             The brief is fixed: same path, size in px, tag names, frame counts and loop/once for every
             asset. The look is yours to get right. If the feedback names assets ("Slime: rounder"),
             change only those and leave the other assets' files alone; otherwise apply it to all.
+
+            Pick the style per asset: characters, enemies, props, UI and tiles use `world`; ability
+            effects, pickups' glow and environment atmosphere (fireflies, magic, weather) use `effects`.
+            Use only that style's palette colors and follow its rules (world: outline in bark,
+            4-5 colors; effects: no outline, more frames, glow and sparkle). Mention the chosen style
+            in each asset's notes. Run python3 scripts/pixelart.py style if you edited style.json.
 
             For each asset:
             1. Write art-src/generators/<Name>.py, where <Name> is the asset's file name (Slime for
