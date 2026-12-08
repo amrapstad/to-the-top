@@ -319,7 +319,7 @@ Docker Desktop or Ollama isn't running. When it finds work:
 2. Resets the agent clone to a fresh `agent/issue-N` branch off `main`.
 3. For each subtask, writes a task file (project rules + spec + the one subtask + its guides +
    its planned test cases + rules for the run) and runs the **local model** in a sandboxed Docker container that can only
-   see the agent clone. Limit: 45 minutes.
+   see the agent clone. Limit: 2 hours per attempt.
 4. Runs Unity's EditMode tests in batch mode. On failure, the compiler errors and failing tests
    go back to the local model for **one more try**. The retry tells it to check each failing test
    against the spec first: fix the test if its expected value is wrong, fix the code if the code
@@ -917,7 +917,7 @@ lines: systemd doesn't strip comments at the end of a line.
 | `UNITY_PATH` | `~/Unity/Hub/Editor/6000.3.29f1/Editor/Unity` | Editor used for tests |
 | `LLM_MODEL` | `openai/qwen4:35b-a3b` | Local model (served by Ollama) |
 | `LOCAL_ATTEMPTS` | `2` | Local tries per subtask before Claude takes over |
-| `AGENT_TIMEOUT_MIN` | `45` | Time limit per local attempt |
+| `AGENT_TIMEOUT_MIN` | `120` | Time limit per local attempt |
 | `CLAUDE_FALLBACK` | `1` | `0` never hands a subtask to Claude |
 
 **Unity Gaming Services**: Unity Cloud project `to-the-top`; Username & Password sign-in enabled;
