@@ -16,3 +16,8 @@
 - Created art-src/ART-DIRECTION.md (42 lines, one page) mirroring styles.world/effects from style.json: same color names and hex copied from the file (read it, not invented), same rule wording.
 - Sections per spec: heading with the two-sentence direction, "Which style?" table (world = characters/enemies/props/UI/tiles; effects = ability effects, pickups' glow, atmosphere), per-style bullets with palette+hex, 3 Do / 3 Don't examples (slime in moss+sage with bark outline; sparkle in electric-cyan with glow-white core; no outline on effects), and a one-line check pointing at `python3 scripts/pixelart.py style`.
 - Kept it terse on purpose: the guideline is a companion to style.json, not a second source of truth, so it names colors but points at pixelart.py style for verification instead of duplicating rules.
+
+## Subtask 4: Point the art-stage prompt and README at the styles
+- art.yml 'Claude draws the art' prompt: replaced the single style.json bullet with two bullets (style.json incl. `styles`; ART-DIRECTION.md) and added a paragraph after '...apply it to all.' telling Claude to pick world vs effects per asset, follow that style's rules, note the style per asset, and run `pixelart.py style` after editing style.json. Indentation matched the surrounding 12-space block; `python3 -c "import yaml; yaml.safe_load(...)"` parses.
+- art-src/README.md: style.json bullet now mentions `styles` (world/effects) and the `style` check; new ART-DIRECTION.md bullet right after it. Nothing else changed.
+- Kept the paragraph separate from 'For each asset:' instead of folding it into the numbered steps, so it reads as a global rule like the preceding 'The brief is fixed' paragraph.
