@@ -29,6 +29,7 @@ Coordinates: x right, y down, (0, 0) is the top-left pixel, like Aseprite.
 Command line:
     pixelart.py check MANIFEST                  rerun every generator in the manifest and check its
                                                 file against the manifest (size, tags, frames, palette)
+    pixelart.py style                            check art-src/style.json (hex colors, style color names resolve)
     pixelart.py comment MANIFEST --repo OWNER/REPO --ref SHA [--round N]
                                                 print the owner's review comment (markdown)
     pixelart.py preview FILE.aseprite           render previews for a file this tool wrote
@@ -37,6 +38,7 @@ import argparse
 import json
 import math
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -629,6 +631,63 @@ def check(manifest_path: str) -> int:
     return len(errors)
 
 
+LEGACY_COLORS = ("night", "plum", "red", "orange", "yellow", "lime", "green", "teal", "navy", "blue", "sky",
+                 "cyan", "white", "light-grey", "grey", "dark-grey")
+
+
+def check_style() -> int:
+    """Validates art-src/style.json. Prints a report; returns the number of errors."""
+    errors = []
+    try:
+        style = json.loads(STYLE_FILE.read_text())
+    except (OSError, ValueError) as err:
+        print("# Style check\n")
+        print(f"- ERROR: {STYLE_FILE} is unreadable: {err}")
+        return 1
+    palette = style.get("palette", {})
+    if not isinstance(palette, dict):
+        errors.append(f"'palette' must be an object of color name to '#rrggbb', got {type(palette).__name__}")
+        palette = {}
+    for name, value in palette.items():
+        if not (isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value)):
+            errors.append(f"palette color {name!r} is not #rrggbb: {value!r}")
+    if "pixels_per_unit" not in style:
+        errors.append("style.json has no 'pixels_per_unit'")
+    styles = style.get("styles", {})
+    if not isinstance(styles, dict):
+        errors.append(f"'styles' must be an object, got {type(styles).__name__}")
+        styles = {}
+    for wanted in ("world", "effects"):
+        if wanted not in styles:
+            errors.append(f"style.json has no style {wanted!r}")
+    for s, spec in styles.items():
+        tag = f"style {s!r}: "
+        if not isinstance(spec, dict):
+            errors.append(f"{tag}must be an object, got {type(spec).__name__}")
+            continue
+        about = spec.get("about")
+        if not (isinstance(about, str) and about.strip()):
+            errors.append(f"{tag}'about' must be a non-empty string")
+        for key in ("palette", "rules"):
+            value = spec.get(key)
+            if not (isinstance(value, list) and value):
+                errors.append(f"{tag}'{key}' must be a non-empty list")
+        names = spec.get("palette", [])
+        if isinstance(names, list):
+            for name in names:
+                if name not in palette:
+                    errors.append(f"style {s!r} uses unknown color {name!r}")
+    for name in LEGACY_COLORS:
+        if name not in palette:
+            errors.append(f"palette lost the legacy color {name!r}")
+    print("# Style check\n")
+    for e in errors:
+        print(f"- ERROR: {e}")
+    if not errors:
+        print("Style is valid.")
+    return len(errors)
+
+
 def comment(manifest_path: str, repo: str, ref: str, round_no: int) -> str:
     manifest = load_manifest(manifest_path)
     raw = f"https://github.com/{repo}/raw/{ref}"
@@ -674,6 +733,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check")
     c.add_argument("manifest")
+    sub.add_parser("style")
     m = sub.add_parser("comment")
     m.add_argument("manifest")
     m.add_argument("--repo", required=True)
@@ -684,6 +744,8 @@ def main():
     a = ap.parse_args()
     if a.cmd == "check":
         sys.exit(1 if check(a.manifest) else 0)
+    elif a.cmd == "style":
+        sys.exit(1 if check_style() else 0)
     elif a.cmd == "comment":
         print(comment(a.manifest, a.repo, a.ref, a.round), end="")
     else:

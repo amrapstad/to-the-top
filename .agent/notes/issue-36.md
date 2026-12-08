@@ -6,3 +6,8 @@
 - Added styles.world (about/palette/rules: muted warm, no black/neon, 4-5 colors + outline in bark, simple shapes) and styles.effects (bright palette, no outline, >=4 frames, glow-white core, brighter than any world color).
 - Edited the two conflicting top-level rules (outline now bark + world-only, 4-5 color cap is world-only) and added a "pick a style per asset" rule; kept all other rules untouched.
 - Rejected: scoping more rules or renaming colors — spec asked only for the two edits; kept 'about' unchanged since appending a sentence was optional.
+
+## Subtask 2: Add `style` check command to pixelart.py
+- Added `check_style()` (before `comment`) plus a `style` subcommand and a docstring line; it validates hex format (`re.fullmatch(r"#[0-9a-fA-F]{6}")`), `pixels_per_unit`, the `world`/`effects` styles' `about`/`palette`/`rules`, that each style color name resolves, and that the 16 legacy names survive.
+- Every check goes through `.get`/`isinstance` so a missing or wrong-shaped key becomes an `- ERROR:` line, never a traceback; unreadable JSON prints one error and returns 1.
+- Rejected: putting `style` behind the existing `check` command (it needs no manifest argument) and validating style colors through `Palette` (it would raise on bad hex instead of reporting all errors).
