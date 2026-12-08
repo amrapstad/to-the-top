@@ -634,8 +634,9 @@ glance in the Issues and Pull requests tabs (filter with `label:product` or `lab
 The labels are added automatically (`area-label.yml`, rules in `scripts/area-label.sh`): Idea
 issues and `agent/` PRs are `product`; Pipeline change issues, issues titled `Pipeline:` and
 `pipeline/` PRs are `pipeline`; parts of a split idea get their epic's area. Any other PR is
-`product` if it changes game files (`Assets/` outside the Editor tools, or a package) and
-`pipeline` otherwise. A label you set by hand is never changed, so fix a wrong one by swapping it.
+`product` if it changes game files (`Assets/` outside the Editor tools, a package, or the game's
+look in `art-src/`: the palette and style rules in `style.json`, generated art and its scripts) and
+`pipeline` otherwise (workflows, `scripts/`, docs, Editor kits). A label you set by hand is never changed, so fix a wrong one by swapping it.
 Unlike the status labels, the area label stays when an issue closes.
 
 ### Reporting bugs
