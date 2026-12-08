@@ -17,15 +17,56 @@
     "white":      "#f4f4f4",
     "light-grey": "#94b0c2",
     "grey":       "#566c86",
-    "dark-grey":  "#333c57"
+    "dark-grey":  "#333c57",
+    "cream":        "#e8d8b0",
+    "sand":         "#d4b483",
+    "clay":         "#b86f50",
+    "rust":         "#8c4a3a",
+    "moss":         "#7a8f4e",
+    "sage":         "#a3a57a",
+    "stone":        "#8a8070",
+    "dusk":         "#5b5470",
+    "bark":         "#3a2a2e",
+    "magenta":        "#ff2fa0",
+    "electric-cyan":  "#19f0ff",
+    "sun":              "#ffe81a",
+    "neon-lime":        "#9dff1a",
+    "violet":            "#9b3dff",
+    "hot-orange":        "#ff6a00",
+    "glow-white":        "#ffffff"
   },
   "rules": [
-    "Outline every sprite with a 1 px 'night' outline (Canvas.outline), no outline on particles and tiny effects.",
+    "Outlining depends on the style: world sprites get a 1 px outline (Canvas.outline) in bark, effects get no outline (see styles).",
     "Light comes from the top-left: shade the bottom-right edge one step darker, highlight the top-left with a lighter color.",
-    "Use only palette colors; at most 4-5 colors per sprite plus the outline.",
+    "Use only palette colors. The cap of 4-5 colors per sprite plus the outline applies to the world style only.",
     "Characters and enemies stand on the bottom row of the canvas (pivot is bottom center); keep the feet on that row unless the animation lifts them.",
     "Keep proportions and position identical across frames; move only what the animation moves.",
     "Readable silhouette at game size first, details second. No single stray pixels, no gradients, no anti-aliasing.",
-    "Sizes: small enemies and pickups 16x16 to 16x24, characters 16x32 to 24x32, effects 16x16 to 32x32."
-  ]
+    "Sizes: small enemies and pickups 16x16 to 16x24, characters 16x32 to 24x32, effects 16x16 to 32x32.",
+    "Pick a style per asset from styles (world or effects) and follow its rules."
+  ],
+  "styles": {
+    "world": {
+      "about": "Calm, cozy, muted and warm look for the world itself.",
+      "palette": ["cream", "sand", "clay", "rust", "moss", "sage", "stone", "dusk", "bark"],
+      "rules": [
+        "Used for characters, enemies, props, UI and tiles.",
+        "Muted, warm, lowish-saturation colors only; no pure black, no neon.",
+        "At most 4-5 colors per sprite plus the outline.",
+        "Outline every sprite with 1 px in 'bark' (a dark warm tone, never black, never 'night').",
+        "Simple shapes and soft shading: one shade step, light from the top-left."
+      ]
+    },
+    "effects": {
+      "about": "Vibrant, saturated, glowing look that pops against the dim world.",
+      "palette": ["magenta", "electric-cyan", "sun", "neon-lime", "violet", "hot-orange", "glow-white", "night"],
+      "rules": [
+        "Used for ability effects, pickups' glow and environment atmosphere (fireflies, magic, weather).",
+        "Saturated bright colors (magenta, electric-cyan, sun, neon-lime).",
+        "No outline.",
+        "More frames than world sprites: at least 4 for loops, with glow and sparkle details (a bright 'glow-white' core, a softer ring).",
+        "Must stay readable against the dim world, so keep them brighter than any world color."
+      ]
+    }
+  }
 }
