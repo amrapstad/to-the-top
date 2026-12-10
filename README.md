@@ -987,8 +987,11 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
   It replaced `qwen3.6:35b` after a benchmark on 2026-12-08 (prompt v2, 64K context): it passed
   all 6 C# agent tasks on the first try with every hidden test green (16 min), where `qwen3.6`
   passed 4 of 6 and often forgot `using` lines. `qwen3.6` writes faster (41 tokens/s) but needed
-  retries. Full results are in `~/model-tests/README.md`.
-  To try another model, `ollama pull <model>` and change `LLM_MODEL`.
+  retries. That early comparison is gone; models are now compared with
+  [model-bench](https://github.com/amrapstad/model-bench), which runs the same OpenHands agent
+  on C# game tasks, bug fixing, instructions and tool use (Git, SQLite, Unity) and reports
+  quality and speed side by side. Benchmark a new model there before switching to it.
+  To try another model, `ollama pull <model>`, run it through model-bench, then change `LLM_MODEL`.
 - **Pinned versions:** GameCI's CLI (`cliVersion`), image version, Caddy and Alpine are pinned on
   purpose. Bump them deliberately, one at a time, and watch the next build.
 - **Unity guides:** `.agent/unity-guides/` is a snapshot of Unity's agent plugin. Refresh it by
