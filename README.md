@@ -319,7 +319,7 @@ Docker Desktop or Ollama isn't running. When it finds work:
 2. Resets the agent clone to a fresh `agent/issue-N` branch off `main`.
 3. For each subtask, writes a task file (project rules + spec + the one subtask + its guides +
    its planned test cases + rules for the run) and runs the **local model** in a sandboxed Docker container that can only
-   see the agent clone. Limit: 45 minutes.
+   see the agent clone. Limit: 2 hours per attempt.
 4. Runs Unity's EditMode tests in batch mode. On failure, the compiler errors and failing tests
    go back to the local model for **one more try**. The retry tells it to check each failing test
    against the spec first: fix the test if its expected value is wrong, fix the code if the code
@@ -634,8 +634,9 @@ glance in the Issues and Pull requests tabs (filter with `label:product` or `lab
 The labels are added automatically (`area-label.yml`, rules in `scripts/area-label.sh`): Idea
 issues and `agent/` PRs are `product`; Pipeline change issues, issues titled `Pipeline:` and
 `pipeline/` PRs are `pipeline`; parts of a split idea get their epic's area. Any other PR is
-`product` if it changes game files (`Assets/` outside the Editor tools, or a package) and
-`pipeline` otherwise. A label you set by hand is never changed, so fix a wrong one by swapping it.
+`product` if it changes game files (`Assets/` outside the Editor tools, a package, or the game's
+look in `art-src/`: the palette and style rules in `style.json`, generated art and its scripts) and
+`pipeline` otherwise (workflows, `scripts/`, docs, Editor kits). A label you set by hand is never changed, so fix a wrong one by swapping it.
 Unlike the status labels, the area label stays when an issue closes.
 
 ### Reporting bugs
@@ -915,9 +916,9 @@ lines: systemd doesn't strip comments at the end of a line.
 | `GH_TOKEN` | fine-grained token | This repo only; Contents, Issues, Pull requests: read and write |
 | `AGENT_WORKTREE` | `~/agent-work/to-the-top` | The agent's clone |
 | `UNITY_PATH` | `~/Unity/Hub/Editor/6000.3.29f1/Editor/Unity` | Editor used for tests |
-| `LLM_MODEL` | `openai/qwen3.6:35b` | Local model (served by Ollama) |
+| `LLM_MODEL` | `openai/qwen4:35b-a3b` | Local model (served by Ollama) |
 | `LOCAL_ATTEMPTS` | `2` | Local tries per subtask before Claude takes over |
-| `AGENT_TIMEOUT_MIN` | `45` | Time limit per local attempt |
+| `AGENT_TIMEOUT_MIN` | `120` | Time limit per local attempt |
 | `CLAUDE_FALLBACK` | `1` | `0` never hands a subtask to Claude |
 
 **Unity Gaming Services**: Unity Cloud project `to-the-top`; Username & Password sign-in enabled;
@@ -978,14 +979,19 @@ Check `journalctl --user -u agent-orchestrator` and the repo's **Actions** tab f
 
 - **Token expiry:** the orchestrator's fine-grained token expires on the date you chose. Make a
   new one (same settings) and replace `GH_TOKEN` in the env file.
-- **Local model:** `qwen3.6:35b` (MoE, about 3B active parameters) runs at about 42 tokens/s on
-  this laptop. The 22 GB model doesn't fit in the GPU's 8 GB: about 7 GB runs on the GPU and the
-  rest is served from RAM (~28 GB in all), which works because only ~3B parameters are used per
-  token. `ollama ps` under-reports this ("5 GB, 96% GPU"); check `nvidia-smi` and
-  `ps -o rss= -C llama-server` instead. It was chosen in a benchmark on 2026-12-05 against
-  `qwen3-coder:30b`, `qwen3.8:27b` and `qwen3-coder-next`: 6 C# tasks with hidden tests, where it
-  was the only model to pass all 6 without the Claude fallback, and the fastest (28 min).
-  To try another model, `ollama pull <model>` and change `LLM_MODEL`.
+- **Local model:** `qwen4:35b-a3b` (MoE, about 3B active parameters) since 2026-12-08, with a
+  64K context (`OLLAMA_CONTEXT_LENGTH=65536` in the Ollama service). It writes about 25 tokens/s
+  on this laptop. The 36 GB model doesn't fit in the GPU's 8 GB: a few GB run on the GPU and the
+  rest is served from RAM, which works because only ~3B parameters are used per token.
+  `ollama ps` under-reports this; check `nvidia-smi` and `ps -o rss= -C llama-server` instead.
+  It replaced `qwen3.6:35b` after a benchmark on 2026-12-08 (prompt v2, 64K context): it passed
+  all 6 C# agent tasks on the first try with every hidden test green (16 min), where `qwen3.6`
+  passed 4 of 6 and often forgot `using` lines. `qwen3.6` writes faster (41 tokens/s) but needed
+  retries. That early comparison is gone; models are now compared with
+  [model-bench](https://github.com/amrapstad/model-bench), which runs the same OpenHands agent
+  on C# game tasks, bug fixing, instructions and tool use (Git, SQLite, Unity) and reports
+  quality and speed side by side. Benchmark a new model there before switching to it.
+  To try another model, `ollama pull <model>`, run it through model-bench, then change `LLM_MODEL`.
 - **Pinned versions:** GameCI's CLI (`cliVersion`), image version, Caddy and Alpine are pinned on
   purpose. Bump them deliberately, one at a time, and watch the next build.
 - **Unity guides:** `.agent/unity-guides/` is a snapshot of Unity's agent plugin. Refresh it by
