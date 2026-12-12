@@ -26,6 +26,7 @@ namespace Game.EditorTools.SceneBuilders
         private static void Populate()
         {
             var cam = SceneBuilderKit.AddCamera();
+            cam.backgroundColor = new Color(0.06f, 0.07f, 0.12f);
             cam.orthographic = false;
             cam.fieldOfView = 40f;
             cam.nearClipPlane = 0.3f;
@@ -36,8 +37,11 @@ namespace Game.EditorTools.SceneBuilders
             SceneBuilderKit.AddEventSystem();
             var loader = new GameObject("SceneLoader").AddComponent<SceneLoader>();
 
-            // Sky and far forest: plain sprites far behind the ground (best effort; #51 replaces them).
-            AddBackdrop("CampSky", new Vector3(0f, 5f, 30f), -2);
+            // Cave (#51) and far forest: plain sprites far behind the ground, back to front.
+            AddBackdrop("CaveLayer1Void", new Vector3(0f, 5f, 34f), -8);
+            AddBackdrop("CaveLayer2Fog", new Vector3(0f, 5f, 33f), -7);
+            AddBackdrop("CaveLayer3BackPillars", new Vector3(0f, 5f, 32f), -6);
+            AddBackdrop("CaveLayer4FrontPillars", new Vector3(0f, 5f, 31f), -5);
             AddBackdrop("CampForestFar", new Vector3(0f, 5f, 29f), -1);
 
             // Ground lies flat; +X rotation puts the picture's top edge farther from the camera.
@@ -71,7 +75,51 @@ namespace Game.EditorTools.SceneBuilders
             AddProp(ground, "Bush", -3f, -2.5f);
             AddProp(ground, "Bush", 2.5f, -3f);
 
+            // Crystals on the cave walls: same layout as the flat camp, scaled like the backdrops
+            // (scale 2 there, 4 here), between the cave and the far forest.
+            var crystals = new GameObject("Crystals").transform;
+            crystals.position = new Vector3(0f, 5f, 30.5f);
+            crystals.localScale = Vector3.one * 2f;
+            var cyan = new Color(0.2f, 0.9f, 1f);
+            var violet = new Color(0.7f, 0.4f, 1f);
+            AddCrystal(crystals, "WallCrystal", new Vector2(-6.5f, 4.0f), false, cyan, 0f);
+            AddCrystal(crystals, "WallCrystal2", new Vector2(-1.5f, 4.2f), false, violet, 0.17f);
+            AddCrystal(crystals, "WallCrystal3", new Vector2(3.0f, 4.1f), false, cyan, 0.33f);
+            AddCrystal(crystals, "WallCrystal4", new Vector2(-8.4f, 0.8f), false, cyan, 0.5f);
+            AddCrystal(crystals, "WallCrystal4", new Vector2(8.4f, 0.9f), true, violet, 0.67f);
+            AddCrystal(crystals, "WallCrystal2", new Vector2(8.2f, -3.6f), false, violet, 0.83f);
+
             BuildUi(loader);
+        }
+
+        private static void AddCrystal(Transform parent, string artName, Vector2 position, bool flipX, Color haloColor, float phase)
+        {
+            var go = new GameObject(artName);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = position;
+            go.transform.localScale = Vector3.one * 1.5f;
+            var renderer = go.AddComponent<SpriteRenderer>();
+            renderer.sprite = Load(artName);
+            renderer.sortingOrder = -3;
+            renderer.flipX = flipX;
+
+            var haloGo = new GameObject("Halo");
+            haloGo.transform.SetParent(go.transform, false);
+            haloGo.transform.localPosition = new Vector3(0f, 0.3f, 0f);
+            haloGo.transform.localScale = Vector3.one * 3f;
+            var halo = haloGo.AddComponent<SpriteRenderer>();
+            halo.sprite = AnimationBuilderKit.PlaceholderSprite(AnimationBuilderKit.PlaceholderShape.Circle);
+            halo.color = new Color(haloColor.r, haloColor.g, haloColor.b, 0.4f);
+            halo.sortingOrder = -4;
+
+            var pulse = go.AddComponent<GlowPulseBehaviour>();
+            var so = new UnityEditor.SerializedObject(pulse);
+            so.FindProperty("_halo").objectReferenceValue = halo;
+            so.FindProperty("_phase").floatValue = phase;
+            so.FindProperty("_period").floatValue = 3f;
+            so.FindProperty("_min").floatValue = 0.15f;
+            so.FindProperty("_max").floatValue = 0.6f;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static Sprite Load(string name)
