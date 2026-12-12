@@ -52,6 +52,11 @@ jobs:
             (<that feature's title>): <the bug in a few words>", and add a "## Root cause" section after
             the Overview: what was wrong in the code, and the regression test that now guards it.
 
+            If that issue has the label `improvement`, it changes an existing feature: start the Overview
+            with "Improves #N (<that feature's title>): <the change in a few words>", and add a
+            "## Before and after" section after the Overview: a table of what changed for the player,
+            with the old and new values, and which existing tests were updated to the new behaviour.
+
             Check the diff against the spec and plan yourself. Write body.md:
 
             Closes #N

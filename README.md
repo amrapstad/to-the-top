@@ -98,6 +98,7 @@ Assets/
 .github/
   ISSUE_TEMPLATE/idea.yml   the "Idea" issue form (game features: label `product`)
   ISSUE_TEMPLATE/bug.yml    the "Bug report" form (labels `bug` + `product`: a fix spec, test first)
+  ISSUE_TEMPLATE/improvement.yml  the "Improvement" form (labels `improvement` + `product`: a change spec)
   ISSUE_TEMPLATE/pipeline.yml  the "Pipeline change" form (label `pipeline`, not processed by the AI)
   workflows/                refine, epic (split), art, plan, pr-summary, area-label, claude (@claude),
                             release-pr (fills in main -> production PRs), deploy (on production)
@@ -164,6 +165,7 @@ stateDiagram-v2
 | Label | Meaning | Whose turn |
 |---|---|---|
 | `bug` | Type, not status: a fix for a feature that doesn't work as it should (Bug report form). Stays after closing | n/a |
+| `improvement` | Type, not status: a change to a feature that works but should be better (Improvement form). Stays after closing | n/a |
 | `product` / `pipeline` | Area, not status: the game, or how it's built (see [Product vs pipeline work](#product-vs-pipeline-work)). Stays after closing | n/a |
 | `idea` | Rough idea, waiting for a spec | Claude |
 | `refining` | Claude is writing the spec | Claude |
@@ -579,6 +581,7 @@ secret `DEPLOY_WEBHOOK_SECRET`.
 1. **Open an idea.** On GitHub: **Issues → New issue → Idea**. A few rough sentences are enough.
    Pick **Visuals** (see [Choosing visuals](#choosing-visuals)); "Decide for me" is fine.
    Something that already exists is broken? Use **Bug report** instead (see [Reporting bugs](#reporting-bugs)).
+   It works but should be better or different? Use **Improvement** (see [Improving a feature](#improving-a-feature)).
 2. **Wait for the spec** (a few minutes). You get a GitHub notification because the comment comes
    from the `github-actions` bot.
    - **Labeled `needs-split`?** The idea is too big for one PR. Check the proposed parts and the
@@ -625,7 +628,7 @@ glance in the Issues and Pull requests tabs (filter with `label:product` or `lab
 | | `product` (green) | `pipeline` (grey) |
 |---|---|---|
 | **What** | The game: features and fixes players see | How the game is built: AI workflows, orchestrator, local model, builder kits, art tooling, deploy, docs |
-| **Issues** | **Idea** form; titles are plain ("Login menu") | **Pipeline change** form; titles start with `Pipeline:` |
+| **Issues** | **Idea**, **Improvement** and **Bug report** forms; idea titles are plain ("Login menu") | **Pipeline change** form; titles start with `Pipeline:` |
 | **Who does it** | The AI pipeline: spec → plan → laptop | You with Claude Code on the laptop; the spec/art/plan workflows ignore these issues |
 | **Branches** | `agent/issue-N` | `pipeline/<topic>` |
 | **PR titles** | `#N: <issue title>` | `Pipeline: <what changes>` |
@@ -671,6 +674,42 @@ Then the normal flow, with a few differences:
 
 If the bug is in scene wiring that EditMode tests can't reach, the fix spec says so and gives a
 playtest check instead, which ends up in the plan's manual steps.
+
+### Improving a feature
+
+When something in the game works as built but you want it different (tuning, feel, look, layout,
+balance), use **Issues → New issue → Improvement**. Like a bug report, it's tied to the issue that
+built the feature, so Claude starts from what's there and changes only that.
+
+| | Idea | Improvement | Bug report |
+|---|---|---|---|
+| **For** | Something new | Something that works, but should be different | Something that doesn't work as built |
+| **Spec** | Feature spec | Change spec | Fix spec |
+| **Old tests** | Untouched | Updated to the new behaviour | Untouched; a regression test is added |
+| **Art** | Can generate | Can generate (or redraw an existing file) | Never |
+| **Split** | If Size L | If Size L | Never |
+| **Patch notes** | New features | Improvements and fixes | Improvements and fixes |
+
+| Field | Example | What it's for |
+|---|---|---|
+| **Which feature?** | `#18` | The issue that built it. Claude reads its spec, plan, PR, notes and tests. "not sure" works too |
+| **How is it now?** | The jump feels floaty | What the player sees today |
+| **How should it be?** | Jump 3 tiles high, fall faster | The change; numbers help |
+| **Why** (optional) | It's hard to time jumps | Helps Claude choose when the request is vague |
+| **Visuals** | Keep the current look | As for an idea; "Keep the current look" leaves existing art alone |
+| **Art** (optional) | a .zip of .aseprite files | A file with the same name as one in `Assets/Art` replaces it |
+
+What's different from an idea:
+
+- **Change spec:** *Improves* (#18, built in PR #19), a **Now / after** table with the real values
+  from the code (e.g. jump height 2.1 → 3 units), *Scope* (what stays as it is), *Acceptance
+  criteria* (quoting each original criterion it replaces), **Tests to update** (each existing test
+  that expects the old behaviour, old → new value), and Visuals/Art only if the look changes.
+  Check the *Now / after* values: they are what gets built.
+- **Plan:** each code change goes in the same subtask as the updates to the tests that expect the
+  old behaviour (Unity runs all tests after every subtask, so an old test would fail on its own).
+- **PR summary:** starts with "Improves #18 (Menu for Saved Runs): ..." and has a **Before and
+  after** table. In the patch notes it lands under *Improvements and fixes*.
 
 ### Writing good ideas
 
@@ -882,6 +921,7 @@ imported as a single sprite.
 | Fetch the latest build by hand | `ssh root@game.amrap.tech 'cd /opt/to-the-top && docker compose exec deploy /app/fetch.sh'` |
 | Pause the GitHub side | Actions tab → disable the workflows |
 | Report a bug in an existing feature | **Issues → New issue → Bug report**, with the feature's issue number |
+| Change a feature that works | **Issues → New issue → Improvement**, with the feature's issue number |
 | Split a Size L idea into parts | Comment `/split` on it (label `needs-split`) |
 | Change an epic's design midway | Comment what to change on the epic, then `/refine` |
 | Generated art: another round | Comment `/art-retry <what to change>` (or `/art-retry Name: ...` for one asset) |

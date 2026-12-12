@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Posts the spec Claude wrote (spec.md) on the issue, ending with "Your turn": the options the
-# owner has next, chosen for the kind of spec (new feature, generated art, split proposal, bug fix,
+# owner has next, chosen for the kind of spec (new feature, improvement, generated art, split proposal, bug fix,
 # part of a split idea, updated epic). Used by .github/workflows/refine.yml.
 # Usage: scripts/post-spec.sh ISSUE [spec.md]          (needs gh auth)
 #        DRY_RUN=1 scripts/post-spec.sh ISSUE          print the comment instead of posting it
@@ -41,7 +41,11 @@ footer() {
     else
       echo "- **Approve:** add the label \`approved\`. Claude plans the subtasks and the laptop builds it; you review the PR."
     fi
-    echo "- **Change something:** comment what to change, then \`/refine\` for a new version. That includes a Visuals row (\"make the coin drawn art\", \"use a placeholder for the splat\")."
+    if [[ "$labels" == *" improvement "* ]]; then
+      echo "- **Change something:** check the **Now / after** values, then comment what to change (\"3.5 units, not 3\", \"keep the old sound\") and \`/refine\` for a new version."
+    else
+      echo "- **Change something:** comment what to change, then \`/refine\` for a new version. That includes a Visuals row (\"make the coin drawn art\", \"use a placeholder for the splat\")."
+    fi
     if [[ -z "$epic" ]]; then
       echo "- **Too big for one PR?** comment \"split this\", then \`/refine\`."
     fi

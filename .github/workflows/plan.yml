@@ -161,6 +161,13 @@ jobs:
               feature's behaviour still holds. Tell the implementer to write the test first, then
               change the least code that makes it pass, and to leave everything else alone. If the spec
               gives a playtest check instead of a test, put it in manual_steps.
+            - IMPROVEMENTS (the issue has the label `improvement`; its spec is a "Change spec"): plan
+              the change the spec describes and nothing more. A code change and the update of every
+              existing test that expects the old behaviour (the spec's "Tests to update") go in the
+              SAME subtask, because Unity runs every test after each subtask and an old test fails as
+              soon as the behaviour changes. Its "tests" list gives each updated test with its new
+              expected value, plus the new cases. Tell the implementer to change the existing code in
+              place rather than rewrite it, and to leave unrelated code and tests alone.
             - Login, saves and leaderboards only through Unity Gaming Services packages, behind an
               interface so the logic stays testable without a network.
 

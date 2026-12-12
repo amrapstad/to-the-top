@@ -58,6 +58,8 @@ for n in "${PRS[@]}"; do
     echo "- Closes issue #$issue: $(gh issue view "$issue" --json title -q .title 2>/dev/null || echo '?')"
     gh issue view "$issue" --json labels -q '[.labels[].name] | any(. == "bug")' 2>/dev/null | grep -q true \
       && echo "- Type: bug fix (goes under Improvements and fixes)"
+    gh issue view "$issue" --json labels -q '[.labels[].name] | any(. == "improvement")' 2>/dev/null | grep -q true \
+      && echo "- Type: improvement to an existing feature (goes under Improvements and fixes)"
   fi
   echo
   # The PR body: for agent PRs this is Claude's review summary (Overview, What changed, ...).

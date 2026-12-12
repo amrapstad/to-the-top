@@ -4,6 +4,7 @@ set -euo pipefail
 gh label create product        --color "1d9a6c" --description "The game: features and fixes players see" --force
 gh label create pipeline       --color "57606a" --description "How the game is built: AI pipeline, workflows, deploy, tooling (not the game)" --force
 gh label create bug            --color "d73a4a" --description "A fix for a feature that doesn't work as it should (Bug report form)" --force
+gh label create improvement    --color "a2eeef" --description "A change to a feature that works but should be better (Improvement form)" --force
 gh label create idea           --color "c5def5" --description "Rough idea, Claude will write a spec" --force
 gh label create refining       --color "fbca04" --description "Claude is writing the spec" --force
 gh label create needs-approval --color "d93f0b" --description "Spec ready: your turn" --force
