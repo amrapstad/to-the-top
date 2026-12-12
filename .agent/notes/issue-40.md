@@ -13,3 +13,8 @@
 - Added Assets/Scripts/Core/ParallaxMath.cs: Offset clamps mouse with Math.Max/Min to -1..1 then returns -clamped*depth*maxShift. Used System.Math only, no UnityEngine, per Core rules.
 - Tests: Assets/Tests/EditMode/ParallaxMathTests.cs with the plan's eight names/values.
 - Decision: plain arithmetic instead of Mathf.Clamp so Core stays engine-free and tests run without a UnityEngine dependency; depth 0 returns 0f naturally (no special case).
+
+## Subtask 3: RunSelectScreen loads BaseCamp
+- #40 subtask 3: RunSelectScreen.Refresh now loads SceneNames.BaseCamp instead of SceneNames.Game (line 112).
+  Why: spec says Play on a run slot enters the new BaseCamp scene; Game scene stays on disk, unused, per spec open question.
+  No other changes; SceneNames.BaseCamp already existed in Core.

@@ -109,7 +109,7 @@ namespace Game.Unity
 
             if (state == RunSelectState.Starting)
             {
-                SceneManager.LoadScene(SceneNames.Game);
+                SceneManager.LoadScene(SceneNames.BaseCamp);
             }
         }
 
