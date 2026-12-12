@@ -253,10 +253,12 @@ jobs:
       - name: Ready for approval (or for a split)
         run: |
           labels=$(gh issue view "$ISSUE" --json labels --jq '[.labels[].name] | join(" ")')
-          if [ -f spec.md ] && grep -q '<!-- split-proposal -->' spec.md; then
+          # An epic that is already split comes first: its updated spec still carries the split
+          # table (the parts it was split into), but there is nothing to approve or /split again.
+          if printf ' %s ' "$labels" | grep -q ' epic '; then
+            next=""
+          elif [ -f spec.md ] && grep -q '<!-- split-proposal -->' spec.md; then
             next=needs-split
-          elif printf ' %s ' "$labels" | grep -q ' epic '; then
-            next=""                       # an already split epic: its updated spec needs no approval
           else
             next=needs-approval
           fi
