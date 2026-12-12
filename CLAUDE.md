@@ -29,7 +29,9 @@ Players log in with username + password, have their own cloud save, and share on
 - New scenes come from **builder** scripts: `Assets/Editor/SceneBuilders/<Name>Builder.cs` with
   `public static void Build()`, using `SceneBuilderKit` (it knows this project's Input System, font
   and camera setup). The pipeline runs Build() in Unity batch mode. Builders only create scenes that
-  don't exist yet (`BuildSceneIfMissing`); never change existing scenes. Other Editor work is a manual step.
+  don't exist yet (`BuildSceneIfMissing`); never change existing scenes. To apply a builder change to an
+  existing scene, the owner uses Tools > Rebuild Scene (`RebuildSceneMenu`); agents never call it. A new
+  builder adds one entry and menu item there. Other Editor work is a manual step.
 - Animated prefabs come from **asset builder** scripts: `Assets/Editor/AssetBuilders/<Name>Builder.cs` with
   `public static void Build()`, using `AnimationBuilderKit` (Aseprite import, Animator Controller, prefab,
   particle effects). Clips are named exactly like the Aseprite tags. Builders only create assets that don't

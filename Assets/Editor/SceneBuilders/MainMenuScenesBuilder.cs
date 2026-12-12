@@ -13,6 +13,10 @@ namespace Game.EditorTools.SceneBuilders
     public static class MainMenuScenesBuilder
     {
         private const string Folder = "Assets/Scenes/";
+        /// <summary>The scenes Build() makes, for Tools > Rebuild Scene.</summary>
+        public static readonly string[] ScenePaths =
+            { Path(SceneNames.MainMenu), Path(SceneNames.Game), Path(SceneNames.Leaderboard) };
+
         private static readonly Vector2 MenuButtonSize = new Vector2(420f, 100f);
         private static readonly Vector2 BackButtonSize = new Vector2(220f, 80f);
 
@@ -23,9 +27,10 @@ namespace Game.EditorTools.SceneBuilders
             SceneBuilderKit.BuildSceneIfMissing(Path(SceneNames.Leaderboard),
                                                 () => BuildBackScene("Leaderboard", "Coming soon"));
 
-            SceneBuilderKit.AddToBuildSettings(Path(SceneNames.MainMenu), 0);
-            SceneBuilderKit.AddToBuildSettings(Path(SceneNames.Game), 1);
-            SceneBuilderKit.AddToBuildSettings(Path(SceneNames.Leaderboard), 2);
+            // Right after Login, which LoginSceneBuilder keeps at 0 as the start scene.
+            SceneBuilderKit.AddToBuildSettings(Path(SceneNames.MainMenu), 1);
+            SceneBuilderKit.AddToBuildSettings(Path(SceneNames.Game), 2);
+            SceneBuilderKit.AddToBuildSettings(Path(SceneNames.Leaderboard), 3);
         }
 
         private static string Path(string sceneName) => Folder + sceneName + ".unity";

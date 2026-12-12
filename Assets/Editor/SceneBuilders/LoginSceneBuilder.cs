@@ -11,7 +11,7 @@ namespace Game.EditorTools.SceneBuilders
     /// <summary>Creates Assets/Scenes/Login.unity (skipped if it exists) and makes it build index 0.</summary>
     public static class LoginSceneBuilder
     {
-        private const string ScenePath = "Assets/Scenes/Login.unity";
+        public const string ScenePath = "Assets/Scenes/Login.unity";
 
         public static void Build()
         {
