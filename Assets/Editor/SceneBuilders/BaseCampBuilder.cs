@@ -2,14 +2,17 @@ using Game.Core;
 using Game.EditorTools.AssetBuilding;
 using Game.EditorTools.SceneBuilding;
 using Game.Unity;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
 namespace Game.EditorTools.SceneBuilders
 {
     /// <summary>
-    /// Builds the BaseCamp scene (#40). CampScreen finds UI children by exact name, so names here must not change.
+    /// Builds the BaseCamp scene (#40): the camp on the cave floor, lit by a flickering fire and lanterns with shadows, particles and post-processing (#50). CampScreen finds UI children by exact name, so names here must not change.
     /// Run: Unity -batchmode -quit -projectPath . -executeMethod Game.EditorTools.SceneBuilders.BaseCampBuilder.Build
     /// </summary>
     public static class BaseCampBuilder
@@ -19,98 +22,291 @@ namespace Game.EditorTools.SceneBuilders
 
         public static void Build()
         {
+            SortByYAxis();
             SceneBuilderKit.BuildSceneIfMissing(ScenePath, Populate);
             SceneBuilderKit.AddToBuildSettings(ScenePath);
         }
 
+        private const string Renderer2DPath = "Assets/Settings/Renderer2D.asset";
+
+        /// <summary>Isometric draw order: the 2D renderer sorts sprites along the Y axis, so a sprite
+        /// lower on screen is drawn in front. Set on the renderer asset through Unity.</summary>
+        private static void SortByYAxis()
+        {
+            var renderer = AssetDatabase.LoadMainAssetAtPath(Renderer2DPath);
+            if (renderer == null)
+            {
+                Debug.LogError("BaseCampBuilder: " + Renderer2DPath + " not found; isometric sorting not set.");
+                return;
+            }
+            var so = new SerializedObject(renderer);
+            so.FindProperty("m_TransparencySortMode").intValue = (int)TransparencySortMode.CustomAxis;
+            so.FindProperty("m_TransparencySortAxis").vector3Value = Vector3.up;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
+        }
+
+        // Pixel-exact view: 640 x 360 px of art at 32 px per unit (x3 at 1920 x 1080); all art at scale 1.
+        private const float ViewHalfHeight = 5.625f;
+
+        // Sorting: the cave backdrop (-8..-5) and its spores and drips (-4) behind everything; the
+        // floor at 0; props and sections at 1, drawn back to front by their feet (Renderer2D sorts
+        // along Y, so lower is in front); mist, smoke, dust and fire effects in front (3..6).
+        private const int PropOrder = 1;
+
+        private const string VolumePath = "Assets/Settings/BaseCampVolume.asset";
+        private const string FxFolder = "Assets/Art/Effects/";
+
+        private static readonly Color CaveLight = new Color(0.42f, 0.42f, 0.72f);
+        private static readonly Color FireLight = new Color(1f, 0.6f, 0.3f);
+        private static readonly Color LanternLight = new Color(1f, 0.76f, 0.42f);
+        private static readonly Color GlowTeal = new Color(0.3f, 0.8f, 0.85f);
+        private static readonly Color GlowViolet = new Color(0.58f, 0.42f, 0.95f);
+
+        // Lantern lamps hang about 0.7 units above the lantern's feet.
+        private static readonly Vector2[] Lanterns = { new Vector2(-2.2f, -2.3f), new Vector2(2.2f, -2.3f) };
+
+        // Faint cold glows deep in the cave, between the pillars: (position, colour, pulse phase).
+        private static readonly (Vector2 pos, bool teal, float phase)[] CaveGlows =
+        {
+            (new Vector2(-8.6f, 1.6f), true, 0.0f),
+            (new Vector2(-5.4f, 0.4f), false, 0.3f),
+            (new Vector2(-1.6f, 1.9f), true, 0.55f),
+            (new Vector2(1.9f, 0.6f), false, 0.8f),
+            (new Vector2(5.3f, 1.7f), true, 0.15f),
+            (new Vector2(8.7f, 0.3f), false, 0.65f),
+        };
+
+        // Water drips from stalactite tips onto the cave floor (tip position, floor height).
+        private static readonly (Vector2 tip, float floorY)[] Drips =
+        {
+            (new Vector2(-4.9f, 3.1f), -1.9f),
+            (new Vector2(3.4f, 2.6f), -1.9f),
+            (new Vector2(7.6f, 3.4f), -2.1f),
+        };
+
         private static void Populate()
         {
             var cam = SceneBuilderKit.AddCamera();
-            cam.backgroundColor = new Color(0.06f, 0.07f, 0.12f);
+            cam.orthographicSize = ViewHalfHeight;
+            cam.backgroundColor = new Color(0.03f, 0.03f, 0.06f);
             cam.gameObject.AddComponent<Physics2DRaycaster>();
             SceneBuilderKit.AddEventSystem();
             var loader = new GameObject("SceneLoader").AddComponent<SceneLoader>();
 
-            var cave = NewLayer("Layer_Cave");
-            var far = NewLayer("Layer_Far");
-            var ground = NewLayer("Layer_Ground");
-            var mid = NewLayer("Layer_Mid");
-            var near = NewLayer("Layer_Near");
-            var crystals = NewLayer("Layer_Crystals");
+            // Cave (#51): four full-screen layers, back to front.
+            var cave = new GameObject("Cave").transform;
+            AddBackdrop(cave, "CaveLayer1Void", -8);
+            AddBackdrop(cave, "CaveLayer2Fog", -7);
+            AddBackdrop(cave, "CaveLayer3BackPillars", -6);
+            AddBackdrop(cave, "CaveLayer4FrontPillars", -5);
 
-            AddSprite(cave, "CaveLayer1Void", Vector2.zero, 2f, -4);
-            AddSprite(cave, "CaveLayer2Fog", Vector2.zero, 2f, -3);
-            AddSprite(cave, "CaveLayer3BackPillars", Vector2.zero, 2f, -2);
-            AddSprite(cave, "CaveLayer4FrontPillars", Vector2.zero, 2f, -1);
-            AddSprite(far, "CampForestFar", Vector2.zero, 2f, 1);
-            AddSprite(ground, "CampBackground", Vector2.zero, 2f, 2);
+            // Ground: a worn patch of the cave's own floor, fading into the backdrop at its edges.
+            var ground = new GameObject("Ground").transform;
+            var floor = new GameObject("Floor");
+            floor.transform.SetParent(ground, false);
+            floor.transform.position = new Vector3(0f, -ViewHalfHeight, 0f);
+            var floorRenderer = floor.AddComponent<SpriteRenderer>();
+            floorRenderer.sprite = LoadFeet("CampCaveFloor");
+            floorRenderer.sortingOrder = 0;
 
-            AddSprite(mid, "Campfire", Vector2.zero, 1.5f, 4);
-            AddSprite(mid, "Lantern", new Vector2(-2.5f, 0.8f), 1.5f, 4);
-            AddSprite(mid, "Lantern", new Vector2(2.5f, 0.8f), 1.5f, 4);
-            AddSprite(mid, "Banner", new Vector2(-7f, -0.3f), 1.5f, 4);
-            AddSprite(mid, "Banner", new Vector2(7f, -0.3f), 1.5f, 4);
-            AddSprite(mid, "Rock", new Vector2(-6.5f, -3.5f), 1.5f, 4);
+            var props = new GameObject("Props").transform;
+            props.SetParent(ground, false);
+            AddProp(props, "Campfire", CampLayout.FireX, CampLayout.FireY, castShadow: false);
+            foreach (var lantern in Lanterns) AddProp(props, "Lantern", lantern.x, lantern.y);
+            AddProp(props, "Banner", -7.0f, -2.6f);
+            AddProp(props, "Banner", 7.0f, -2.6f);
+            AddProp(props, "Rock", -6.3f, -4.7f);
+            AddProp(props, "Rock", 6.2f, -3.9f);
+            AddProp(props, "Rock", -0.6f, -5.3f);
 
-            AddSection(mid, "Blacksmith", new Vector2(-5.5f, 2.0f), CampSection.Blacksmith);
-            AddSection(mid, "Storage", new Vector2(5.5f, 2.0f), CampSection.Storage);
-            AddSection(mid, "Kitchen", new Vector2(-0.5f, -2.6f), CampSection.Kitchen);
-            AddSection(mid, "Barracks", new Vector2(5.5f, -2.6f), CampSection.Barracks);
+            AddSection(props, "Blacksmith", CampSection.Blacksmith);
+            AddSection(props, "Storage", CampSection.Storage);
+            AddSection(props, "Kitchen", CampSection.Kitchen);
+            AddSection(props, "Barracks", CampSection.Barracks);
 
-            AddSprite(near, "PineTree", new Vector2(-8f, -1f), 1.5f, 6);
-            AddSprite(near, "PineTree", new Vector2(-3.5f, -4f), 1.5f, 6);
-            AddSprite(near, "PineTree", new Vector2(8f, 2.5f), 1.5f, 6);
-            AddSprite(near, "OakTree", new Vector2(8f, -1.5f), 1.5f, 6);
-            AddSprite(near, "OakTree", new Vector2(3f, -4f), 1.5f, 6);
-            AddSprite(near, "OakTree", new Vector2(-8f, 3f), 1.5f, 6);
-            AddSprite(near, "Bush", new Vector2(-3f, -3.2f), 1.5f, 6);
-            AddSprite(near, "Bush", new Vector2(2.5f, -3.5f), 1.5f, 6);
-
-            var cyan = new Color(0.2f, 0.9f, 1f);
-            var violet = new Color(0.7f, 0.4f, 1f);
-            AddCrystal(crystals, "WallCrystal", new Vector2(-6.5f, 4.0f), false, cyan, 0f);
-            AddCrystal(crystals, "WallCrystal2", new Vector2(-1.5f, 4.2f), false, violet, 0.17f);
-            AddCrystal(crystals, "WallCrystal3", new Vector2(3.0f, 4.1f), false, cyan, 0.33f);
-            AddCrystal(crystals, "WallCrystal4", new Vector2(-8.4f, 0.8f), false, cyan, 0.5f);
-            AddCrystal(crystals, "WallCrystal4", new Vector2(8.4f, 0.9f), true, violet, 0.67f);
-            AddCrystal(crystals, "WallCrystal2", new Vector2(8.2f, -3.6f), false, violet, 0.83f);
-
+            BuildLights();
+            BuildEffects();
+            AtmosphereKit.AddPostProcessing(cam, VolumePath, bloom: 0.9f, vignette: 0.28f,
+                                            shadowTint: new Color(0.35f, 0.4f, 0.75f),
+                                            highlightTint: new Color(1f, 0.72f, 0.45f));
             BuildUi(loader);
         }
 
-        private static void AddCrystal(Transform parent, string artName, Vector2 position, bool flipX, Color haloColor, float phase)
+        /// <summary>The cave is eerie dark but never black; the campfire is the main light and with
+        /// the lanterns it flickers and throws shadows; faint cold glows breathe deep in the cave.</summary>
+        private static void BuildLights()
         {
-            var go = new GameObject(artName);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = position;
-            go.transform.localScale = Vector3.one * 1.5f;
-            var renderer = go.AddComponent<SpriteRenderer>();
-            renderer.sprite = Load(artName);
-            renderer.sortingOrder = 0;
-            renderer.flipX = flipX;
+            var lights = new GameObject("Lights").transform;
+            AtmosphereKit.AddGlobalLight(lights, "CaveLight", CaveLight, 0.34f);
 
-            var haloGo = new GameObject("Halo");
-            haloGo.transform.SetParent(go.transform, false);
-            haloGo.transform.localPosition = new Vector3(0f, 0.3f, 0f);
-            haloGo.transform.localScale = Vector3.one * 3f;
-            var halo = haloGo.AddComponent<SpriteRenderer>();
-            halo.sprite = AnimationBuilderKit.PlaceholderSprite(AnimationBuilderKit.PlaceholderShape.Circle);
-            halo.color = new Color(haloColor.r, haloColor.g, haloColor.b, 0.4f);
-            halo.sortingOrder = -1;
+            var fire = AtmosphereKit.AddPointLight(lights, "FireLight",
+                new Vector2(CampLayout.FireX, CampLayout.FireY + 0.35f), FireLight, 2.3f, 8.5f, 0.5f);
+            AtmosphereKit.CastShadows(fire, 0.85f, 0.55f);
+            AtmosphereKit.AddFlicker(fire, seed: 1, speed: 6f, intensityAmount: 0.2f, radiusAmount: 0.06f, sway: 0.05f);
+
+            for (var i = 0; i < Lanterns.Length; i++)
+            {
+                var lamp = AtmosphereKit.AddPointLight(lights, "LanternLight",
+                    Lanterns[i] + new Vector2(0f, 0.7f), LanternLight, 1.4f, 3.8f, 0.55f);
+                AtmosphereKit.CastShadows(lamp, 0.7f, 0.5f);
+                AtmosphereKit.AddFlicker(lamp, seed: 20 + i * 13, speed: 3.5f, intensityAmount: 0.1f,
+                                         radiusAmount: 0.03f, sway: 0f);
+            }
+
+            var glows = new GameObject("CaveGlows").transform;
+            glows.SetParent(lights, false);
+            foreach (var (pos, teal, phase) in CaveGlows)
+            {
+                var colour = teal ? GlowTeal : GlowViolet;
+                var period = 7f + phase * 3f;
+                var glow = AtmosphereKit.AddPointLight(glows, "CaveGlow", pos, colour, 0.8f, 3.6f, 0.7f);
+                AtmosphereKit.AddPulse(glow, period, phase, min: 0.5f, max: 1.1f);
+                AddGlowSprite(glow.transform, colour, period, phase);
+            }
+        }
+
+        /// <summary>The visible glow itself: a soft dithered disc that glows by itself (unlit, so it
+        /// shows on the dark cave wall) and breathes in step with its light.</summary>
+        private static void AddGlowSprite(Transform light, Color colour, float period, float phase)
+        {
+            var go = new GameObject("Glow");
+            go.transform.SetParent(light, false);
+            var renderer = go.AddComponent<SpriteRenderer>();
+            renderer.sprite = LoadFx("FxGlow");
+            renderer.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(
+                "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Unlit-Default.mat");
+            renderer.color = new Color(colour.r, colour.g, colour.b, 0.3f);
+            renderer.sortingOrder = -4;
 
             var pulse = go.AddComponent<GlowPulseBehaviour>();
-            var so = new UnityEditor.SerializedObject(pulse);
-            so.FindProperty("_halo").objectReferenceValue = halo;
+            var so = new SerializedObject(pulse);
+            so.FindProperty("_halo").objectReferenceValue = renderer;
             so.FindProperty("_phase").floatValue = phase;
-            so.FindProperty("_period").floatValue = 3f;
+            so.FindProperty("_period").floatValue = period;
             so.FindProperty("_min").floatValue = 0.15f;
-            so.FindProperty("_max").floatValue = 0.6f;
+            so.FindProperty("_max").floatValue = 0.4f;
+            so.FindProperty("_scaleBoost").floatValue = 0f; // keep the pixels crisp: only brightness breathes
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static Transform NewLayer(string name)
+        /// <summary>Fire embers, spark bursts and smoke; dust in the light; low mist; spores near the
+        /// cave glows; water dripping from stalactites.</summary>
+        private static void BuildEffects()
         {
-            return new GameObject(name).transform;
+            var fx = new GameObject("Effects").transform;
+            var pixel = LoadFx("FxPixel");
+            var fireTop = new Vector2(CampLayout.FireX, CampLayout.FireY + 0.35f);
+
+            var embers = AtmosphereKit.NewParticles(fx, "Embers", fireTop, LoadFx("FxSoft"), lit: false, sortingOrder: 6, maxParticles: 60);
+            var em = embers.main;
+            em.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.6f);
+            em.startSize = new ParticleSystem.MinMaxCurve(AtmosphereKit.Pixel * 1f, AtmosphereKit.Pixel * 2f);
+            em.startColor = new Color(3f, 1.9f, 0.8f);
+            var ee = embers.emission; ee.rateOverTime = 10f;
+            AtmosphereKit.Box(embers, new Vector2(0.6f, 0.1f));
+            AtmosphereKit.Velocity(embers, new Vector2(-0.15f, 0.7f), new Vector2(0.15f, 1.5f));
+            AtmosphereKit.Wander(embers, 0.35f, 0.6f);
+            AtmosphereKit.FadeInOut(embers, 0.08f, 0.6f, Color.white, new Color(1f, 0.35f, 0.2f));
+
+            var sparks = AtmosphereKit.NewParticles(fx, "Sparks", fireTop, pixel, lit: false, sortingOrder: 6, maxParticles: 40);
+            var sm = sparks.main;
+            sm.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 0.9f);
+            sm.startSpeed = new ParticleSystem.MinMaxCurve(1.8f, 3.2f);
+            sm.gravityModifier = 0.5f;
+            sm.startColor = new Color(4f, 3f, 1.4f);
+            var se = sparks.emission;
+            se.SetBursts(new[] { new ParticleSystem.Burst(1.5f, new ParticleSystem.MinMaxCurve(5, 10), 0, 3.7f) { probability = 0.85f } });
+            AtmosphereKit.ConeUp(sparks, 30f, 0.1f);
+            AtmosphereKit.FadeInOut(sparks, 0.02f, 0.5f, Color.white, new Color(1f, 0.5f, 0.2f));
+
+            var smoke = AtmosphereKit.NewParticles(fx, "Smoke", fireTop + new Vector2(0f, 0.3f), LoadFx("FxSmoke"), lit: true, sortingOrder: 4, maxParticles: 30);
+            var km = smoke.main;
+            km.startLifetime = new ParticleSystem.MinMaxCurve(4.5f, 6.5f);
+            km.startSize = new ParticleSystem.MinMaxCurve(0.35f, 0.55f);
+            km.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            km.startColor = new Color(0.62f, 0.58f, 0.66f);
+            var ke = smoke.emission; ke.rateOverTime = 2.5f;
+            AtmosphereKit.Velocity(smoke, new Vector2(-0.08f, 0.35f), new Vector2(0.12f, 0.6f));
+            AtmosphereKit.Wander(smoke, 0.25f, 0.3f);
+            AtmosphereKit.Grow(smoke, 0.6f, 2.2f);
+            AtmosphereKit.FadeInOut(smoke, 0.15f, 0.5f, Color.white, Color.white, 0.6f);
+
+            var dust = AtmosphereKit.NewParticles(fx, "Dust", new Vector2(0f, -3.2f), pixel, lit: true, sortingOrder: 4, maxParticles: 80);
+            var dm = dust.main;
+            dm.startLifetime = new ParticleSystem.MinMaxCurve(8f, 13f);
+            dm.startColor = new Color(0.95f, 0.9f, 0.8f);
+            var de = dust.emission; de.rateOverTime = 5f;
+            AtmosphereKit.Box(dust, new Vector2(15f, 4f));
+            AtmosphereKit.Velocity(dust, new Vector2(-0.05f, -0.03f), new Vector2(0.05f, 0.05f));
+            AtmosphereKit.Wander(dust, 0.12f, 0.2f);
+            AtmosphereKit.FadeInOut(dust, 0.2f, 0.8f, Color.white, Color.white, 0.9f);
+
+            var mist = AtmosphereKit.NewParticles(fx, "Mist", new Vector2(0f, -4.6f), LoadFx("FxMist"), lit: true, sortingOrder: 3, maxParticles: 24);
+            var mm = mist.main;
+            mm.startLifetime = new ParticleSystem.MinMaxCurve(14f, 20f);
+            mm.startSize = new ParticleSystem.MinMaxCurve(3f, 5f);
+            mm.startColor = new Color(0.72f, 0.72f, 0.88f);
+            var me = mist.emission; me.rateOverTime = 0.9f;
+            AtmosphereKit.Box(mist, new Vector2(22f, 1.2f));
+            AtmosphereKit.Velocity(mist, new Vector2(0.06f, 0f), new Vector2(0.16f, 0.02f));
+            AtmosphereKit.FadeInOut(mist, 0.25f, 0.7f, Color.white, Color.white, 0.3f);
+
+            foreach (var (pos, teal, _) in CaveGlows)
+            {
+                var spores = AtmosphereKit.NewParticles(fx, "Spores", pos, pixel, lit: false, sortingOrder: -4, maxParticles: 12);
+                var pm = spores.main;
+                pm.startLifetime = new ParticleSystem.MinMaxCurve(6f, 10f);
+                pm.startColor = (teal ? GlowTeal : GlowViolet) * 1.6f;
+                var pe = spores.emission; pe.rateOverTime = 0.6f;
+                var shape = spores.shape;
+                shape.enabled = true;
+                shape.shapeType = ParticleSystemShapeType.Circle;
+                shape.radius = 1.4f;
+                AtmosphereKit.Velocity(spores, new Vector2(-0.04f, 0.02f), new Vector2(0.04f, 0.08f));
+                AtmosphereKit.Wander(spores, 0.1f, 0.25f);
+                AtmosphereKit.FadeInOut(spores, 0.3f, 0.6f, Color.white, Color.white, 0.9f);
+            }
+
+            foreach (var (tip, floorY) in Drips)
+                AddDrip(fx, pixel, tip, floorY);
+        }
+
+        /// <summary>A drop now and then from a stalactite tip, with a tiny splash where it lands.</summary>
+        private static void AddDrip(Transform parent, Sprite pixel, Vector2 tip, float floorY)
+        {
+            const float gravity = 1.2f;
+            var fallTime = Mathf.Sqrt(2f * (tip.y - floorY) / (9.81f * gravity));
+            var water = new Color(0.7f, 0.85f, 1f) * 1.2f;
+
+            var drip = AtmosphereKit.NewParticles(parent, "Drip", tip, pixel, lit: false, sortingOrder: -4, maxParticles: 4);
+            var main = drip.main;
+            main.startLifetime = fallTime;
+            main.gravityModifier = gravity;
+            main.startColor = water;
+            var emission = drip.emission; emission.rateOverTime = 0.22f;
+
+            var splash = AtmosphereKit.NewParticles(drip.transform, "Splash", tip, pixel, lit: false, sortingOrder: -4, maxParticles: 12);
+            var sm = splash.main;
+            sm.loop = false;
+            sm.prewarm = false;
+            sm.playOnAwake = false;
+            sm.startLifetime = new ParticleSystem.MinMaxCurve(0.2f, 0.35f);
+            sm.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 0.9f);
+            sm.gravityModifier = 1f;
+            sm.startColor = water;
+            var spe = splash.emission;
+            spe.SetBursts(new[] { new ParticleSystem.Burst(0f, 3) });
+            AtmosphereKit.ConeUp(splash, 60f, 0.02f);
+
+            var subs = drip.subEmitters;
+            subs.enabled = true;
+            subs.AddSubEmitter(splash, ParticleSystemSubEmitterType.Death, ParticleSystemSubEmitterProperties.InheritNothing);
+        }
+
+        private static Sprite LoadFx(string name)
+        {
+            return AnimationBuilderKit.ImportStaticSprite(FxFolder + name + ".aseprite", SpriteAlignment.Center);
         }
 
         private static Sprite Load(string name)
@@ -118,35 +314,59 @@ namespace Game.EditorTools.SceneBuilders
             return AnimationBuilderKit.ImportStaticSprite(ArtFolder + name + ".aseprite", SpriteAlignment.Center);
         }
 
-        private static GameObject AddSprite(Transform parent, string artName, Vector2 position, float scale, int order)
+        private static Sprite LoadFeet(string name)
+        {
+            return AnimationBuilderKit.ImportStaticSprite(ArtFolder + name + ".aseprite", SpriteAlignment.BottomCenter);
+        }
+
+        private static void AddBackdrop(Transform parent, string artName, int order)
         {
             var go = new GameObject(artName);
             go.transform.SetParent(parent, false);
-            go.transform.localPosition = position;
-            go.transform.localScale = Vector3.one * scale;
             var renderer = go.AddComponent<SpriteRenderer>();
             renderer.sprite = Load(artName);
             renderer.sortingOrder = order;
-            return go;
         }
 
-        private static void AddSection(Transform parent, string name, Vector2 position, CampSection section)
+        /// <summary>A prop standing with its feet at (x, y).</summary>
+        private static void AddProp(Transform parent, string artName, float x, float y, bool castShadow = true)
         {
-            var sprite = Load(name);
+            if (!CampLayout.Contains(x, y))
+                Debug.LogError("BaseCampBuilder: prop " + artName + " is outside the camp patch.");
+            var go = new GameObject(artName);
+            go.transform.SetParent(parent, false);
+            go.transform.position = new Vector3(x, y, 0f);
+            var renderer = go.AddComponent<SpriteRenderer>();
+            renderer.sprite = LoadFeet(artName);
+            renderer.sortingOrder = PropOrder;
+            renderer.spriteSortPoint = SpriteSortPoint.Pivot;
+            if (castShadow) AtmosphereKit.AddShadowCaster(go);
+        }
+
+        private static void AddSection(Transform parent, string name, CampSection section)
+        {
+            var (x, y) = CampLayout.SectionPosition(section);
+            if (!CampLayout.Contains(x, y, CampLayout.SectionHalfWidth, CampLayout.SectionHalfDepth))
+                Debug.LogError("BaseCampBuilder: section " + name + " is outside the camp patch.");
+
+            var sprite = LoadFeet(name);
             var root = new GameObject(name);
             root.transform.SetParent(parent, false);
-            root.transform.localPosition = position;
-            root.transform.localScale = Vector3.one * 1.6f;
+            root.transform.position = new Vector3(x, y, 0f);
+            // One sorting unit at the section's feet, so the outline stays right behind the building.
+            var group = root.AddComponent<SortingGroup>();
+            group.sortingOrder = PropOrder;
 
             var box = root.AddComponent<BoxCollider2D>();
             box.size = sprite.bounds.size;
-            box.offset = Vector2.zero;
+            box.offset = new Vector2(0f, sprite.bounds.size.y / 2f);
 
             var visual = new GameObject("Visual");
             visual.transform.SetParent(root.transform, false);
             var visualRenderer = visual.AddComponent<SpriteRenderer>();
             visualRenderer.sprite = sprite;
-            visualRenderer.sortingOrder = 5;
+            visualRenderer.sortingOrder = 1;
+            AtmosphereKit.AddShadowCaster(visual);
 
             var outline = new GameObject("Outline");
             outline.transform.SetParent(root.transform, false);
@@ -154,11 +374,11 @@ namespace Game.EditorTools.SceneBuilders
             var outlineRenderer = outline.AddComponent<SpriteRenderer>();
             outlineRenderer.sprite = sprite;
             outlineRenderer.color = new Color(1f, 0.95f, 0.6f);
-            outlineRenderer.sortingOrder = 4;
+            outlineRenderer.sortingOrder = 0;
             outline.SetActive(false);
 
             var hover = root.AddComponent<SectionHover>();
-            var serialized = new UnityEditor.SerializedObject(hover);
+            var serialized = new SerializedObject(hover);
             serialized.FindProperty("_section").enumValueIndex = (int)section;
             serialized.FindProperty("_outline").objectReferenceValue = outline;
             serialized.ApplyModifiedPropertiesWithoutUndo();
