@@ -101,7 +101,7 @@ jobs:
             an **Art** section to the spec, before Technical approach: for each file, where it will
             be stored, as Assets/Art/<Category>/<Name>.aseprite with Category one of Characters,
             Enemies, Pickups, Effects, Props, UI and Name in PascalCase (check with Glob whether that
-            path exists already: then it replaces the old art), its size in units (16 px = 1 unit) and
+            path exists already: then it replaces the old art), its size in units (32 px = 1 unit) and
             its tags, and whether the tags cover the animations the idea needs. Name missing tags and
             any ERROR lines under Open questions, with what the owner should change in the file.
 
@@ -120,8 +120,8 @@ jobs:
             "How" says colors, sizes in units and which animations, in a few words.
             **Art to generate:** only when there are Generate rows. Put the line <!-- generate-art -->
             first, then one brief per asset: `Assets/Art/<Category>/<Name>.aseprite` (check with Glob that
-            it doesn't exist yet), size in px (16 px = 1 unit; small enemies and pickups 16x16 to 16x24,
-            characters 16x32 to 24x32, effects 16x16 to 32x32), tags as "name: N frames, loops|once" (one
+            it doesn't exist yet), size in px (32 px = 1 unit; small enemies and pickups 32x32 to 32x48,
+            characters 32x64 to 48x64, effects 32x32 to 64x64), tags as "name: N frames, loops|once" (one
             per animation the feature uses; "still" for a single image), and the look in 1-2 sentences
             (shape, colors from art-src/style.json, mood). Leave this section out otherwise, and never
             write the generate-art marker anywhere else.
