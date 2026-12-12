@@ -168,6 +168,10 @@ jobs:
               soon as the behaviour changes. Its "tests" list gives each updated test with its new
               expected value, plus the new cases. Tell the implementer to change the existing code in
               place rather than rewrite it, and to leave unrelated code and tests alone.
+            - Never plan changes under .github/ (workflows, issue forms): the laptop's token may not
+              push them, so the whole branch would be refused. If the spec needs a workflow or prompt
+              change, leave it out of the subtasks and name it in manual_steps as a follow-up
+              "Pipeline change" issue for the owner.
             - Login, saves and leaderboards only through Unity Gaming Services packages, behind an
               interface so the logic stays testable without a network.
 
