@@ -26,47 +26,52 @@ namespace Game.EditorTools.SceneBuilders
         private static void Populate()
         {
             var cam = SceneBuilderKit.AddCamera();
-            cam.gameObject.AddComponent<Physics2DRaycaster>();
+            cam.orthographic = false;
+            cam.fieldOfView = 40f;
+            cam.nearClipPlane = 0.3f;
+            cam.farClipPlane = 100f;
+            cam.transform.position = new Vector3(0f, 7f, -10f);
+            cam.transform.rotation = Quaternion.Euler(30f, 0f, 0f);
+            cam.gameObject.AddComponent<PhysicsRaycaster>();
             SceneBuilderKit.AddEventSystem();
             var loader = new GameObject("SceneLoader").AddComponent<SceneLoader>();
 
-            var sky = NewLayer("Layer_Sky");
-            var far = NewLayer("Layer_Far");
-            var ground = NewLayer("Layer_Ground");
-            var mid = NewLayer("Layer_Mid");
-            var near = NewLayer("Layer_Near");
+            // Sky and far forest: plain sprites far behind the ground (best effort; #51 replaces them).
+            AddBackdrop("CampSky", new Vector3(0f, 5f, 30f), -2);
+            AddBackdrop("CampForestFar", new Vector3(0f, 5f, 29f), -1);
 
-            AddSprite(sky, "CampSky", Vector2.zero, 2f, 0);
-            AddSprite(far, "CampForestFar", Vector2.zero, 2f, 1);
-            AddSprite(ground, "CampBackground", Vector2.zero, 2f, 2);
+            // Ground lies flat; +X rotation puts the picture's top edge farther from the camera.
+            var ground = new GameObject("Ground").transform;
+            ground.rotation = Quaternion.Euler(60f, 0f, 0f);
+            var floor = new GameObject("Floor");
+            floor.transform.SetParent(ground, false);
+            floor.transform.localScale = Vector3.one * 2f;
+            var floorRenderer = floor.AddComponent<SpriteRenderer>();
+            floorRenderer.sprite = Load("CampBackground");
+            floorRenderer.sortingOrder = 0;
 
-            AddSprite(mid, "Campfire", Vector2.zero, 1.5f, 4);
-            AddSprite(mid, "Lantern", new Vector2(-2.5f, 0.8f), 1.5f, 4);
-            AddSprite(mid, "Lantern", new Vector2(2.5f, 0.8f), 1.5f, 4);
-            AddSprite(mid, "Banner", new Vector2(-7f, -0.3f), 1.5f, 4);
-            AddSprite(mid, "Banner", new Vector2(7f, -0.3f), 1.5f, 4);
-            AddSprite(mid, "Rock", new Vector2(-6.5f, -3.5f), 1.5f, 4);
+            AddProp(ground, "Campfire", 0f, 0f);
+            AddProp(ground, "Lantern", -2.5f, 0.8f);
+            AddProp(ground, "Lantern", 2.5f, 0.8f);
+            AddProp(ground, "Banner", -6.5f, 0.5f);
+            AddProp(ground, "Banner", 6.5f, 0.5f);
+            AddProp(ground, "Rock", -6f, -3f);
 
-            AddSection(mid, "Blacksmith", new Vector2(-5.5f, 2.0f), CampSection.Blacksmith);
-            AddSection(mid, "Storage", new Vector2(5.5f, 2.0f), CampSection.Storage);
-            AddSection(mid, "Kitchen", new Vector2(-0.5f, -2.6f), CampSection.Kitchen);
-            AddSection(mid, "Barracks", new Vector2(5.5f, -2.6f), CampSection.Barracks);
+            AddSection(ground, "Blacksmith", -5f, 1.8f, CampSection.Blacksmith);
+            AddSection(ground, "Storage", 5f, 1.8f, CampSection.Storage);
+            AddSection(ground, "Kitchen", -1.5f, -2.2f, CampSection.Kitchen);
+            AddSection(ground, "Barracks", 2.5f, -2.2f, CampSection.Barracks);
 
-            AddSprite(near, "PineTree", new Vector2(-8f, -1f), 1.5f, 6);
-            AddSprite(near, "PineTree", new Vector2(-3.5f, -4f), 1.5f, 6);
-            AddSprite(near, "PineTree", new Vector2(8f, 2.5f), 1.5f, 6);
-            AddSprite(near, "OakTree", new Vector2(8f, -1.5f), 1.5f, 6);
-            AddSprite(near, "OakTree", new Vector2(3f, -4f), 1.5f, 6);
-            AddSprite(near, "OakTree", new Vector2(-8f, 3f), 1.5f, 6);
-            AddSprite(near, "Bush", new Vector2(-3f, -3.2f), 1.5f, 6);
-            AddSprite(near, "Bush", new Vector2(2.5f, -3.5f), 1.5f, 6);
+            AddProp(ground, "PineTree", -7f, -1f);
+            AddProp(ground, "PineTree", -3.5f, -3f);
+            AddProp(ground, "PineTree", 7f, 3f);
+            AddProp(ground, "OakTree", 7f, -1.5f);
+            AddProp(ground, "OakTree", 3f, -3f);
+            AddProp(ground, "OakTree", -7f, 3f);
+            AddProp(ground, "Bush", -3f, -2.5f);
+            AddProp(ground, "Bush", 2.5f, -3f);
 
             BuildUi(loader);
-        }
-
-        private static Transform NewLayer(string name)
-        {
-            return new GameObject(name).transform;
         }
 
         private static Sprite Load(string name)
@@ -74,35 +79,62 @@ namespace Game.EditorTools.SceneBuilders
             return AnimationBuilderKit.ImportStaticSprite(ArtFolder + name + ".aseprite", SpriteAlignment.Center);
         }
 
-        private static GameObject AddSprite(Transform parent, string artName, Vector2 position, float scale, int order)
+        private static Sprite LoadFeet(string name)
+        {
+            return AnimationBuilderKit.ImportStaticSprite(ArtFolder + name + ".aseprite", SpriteAlignment.BottomCenter);
+        }
+
+        private static int OrderFor(float y)
+        {
+            return 10 + Mathf.RoundToInt(-y * 10f);
+        }
+
+        private static void AddBackdrop(string artName, Vector3 position, int order)
         {
             var go = new GameObject(artName);
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = position;
-            go.transform.localScale = Vector3.one * scale;
+            go.transform.position = position;
+            go.transform.localScale = Vector3.one * 4f;
             var renderer = go.AddComponent<SpriteRenderer>();
             renderer.sprite = Load(artName);
             renderer.sortingOrder = order;
-            return go;
         }
 
-        private static void AddSection(Transform parent, string name, Vector2 position, CampSection section)
+        private static void AddProp(Transform ground, string artName, float x, float y)
         {
-            var sprite = Load(name);
+            if (!CampLayout.Contains(x, y))
+                Debug.LogError("BaseCampBuilder: prop " + artName + " is outside the camp patch.");
+            var go = new GameObject(artName);
+            go.transform.SetParent(ground, false);
+            go.transform.localPosition = new Vector3(x, y, 0f);
+            go.transform.localScale = Vector3.one * 1.5f;
+            go.AddComponent<Billboard>();
+            var renderer = go.AddComponent<SpriteRenderer>();
+            renderer.sprite = LoadFeet(artName);
+            renderer.sortingOrder = OrderFor(y);
+        }
+
+        private static void AddSection(Transform parent, string name, float x, float y, CampSection section)
+        {
+            if (!CampLayout.Contains(x, y, CampLayout.SectionHalfWidth, CampLayout.SectionHalfDepth))
+                Debug.LogError("BaseCampBuilder: section " + name + " is outside the camp patch.");
+
+            var sprite = LoadFeet(name);
             var root = new GameObject(name);
             root.transform.SetParent(parent, false);
-            root.transform.localPosition = position;
+            root.transform.localPosition = new Vector3(x, y, 0f);
             root.transform.localScale = Vector3.one * 1.6f;
+            root.AddComponent<Billboard>();
 
-            var box = root.AddComponent<BoxCollider2D>();
-            box.size = sprite.bounds.size;
-            box.offset = Vector2.zero;
+            var box = root.AddComponent<BoxCollider>();
+            box.size = new Vector3(sprite.bounds.size.x, sprite.bounds.size.y, 0.2f);
+            box.center = new Vector3(0f, sprite.bounds.size.y / 2f, 0f);
 
+            var order = OrderFor(y);
             var visual = new GameObject("Visual");
             visual.transform.SetParent(root.transform, false);
             var visualRenderer = visual.AddComponent<SpriteRenderer>();
             visualRenderer.sprite = sprite;
-            visualRenderer.sortingOrder = 5;
+            visualRenderer.sortingOrder = order;
 
             var outline = new GameObject("Outline");
             outline.transform.SetParent(root.transform, false);
@@ -110,7 +142,7 @@ namespace Game.EditorTools.SceneBuilders
             var outlineRenderer = outline.AddComponent<SpriteRenderer>();
             outlineRenderer.sprite = sprite;
             outlineRenderer.color = new Color(1f, 0.95f, 0.6f);
-            outlineRenderer.sortingOrder = 4;
+            outlineRenderer.sortingOrder = order - 1;
             outline.SetActive(false);
 
             var hover = root.AddComponent<SectionHover>();
