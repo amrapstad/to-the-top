@@ -20,9 +20,27 @@ namespace Game.EditorTools.SceneBuilders
         private const string ScenePath = "Assets/Scenes/" + SceneNames.BaseCamp + ".unity";
         private const string ArtFolder = "Assets/Art/Props/";
 
+        private static readonly string[] SectionNames = { "Blacksmith", "Storage", "Kitchen", "Barracks" };
+
+        /// <summary>Creates Assets/Animation/Camp/&lt;name&gt;.controller if missing (also when the scene already exists).</summary>
+        private static RuntimeAnimatorController EnsureSectionController(string name)
+        {
+            var path = ArtFolder + name + ".aseprite";
+            AnimationBuilderKit.ImportAseprite(path);
+            var clips = AnimationBuilderKit.LoadClips(path);
+            return AnimationBuilderKit.CreateControllerIfMissing(
+                "Assets/Animation/Camp/" + name + ".controller",
+                new AnimationBuilderKit.AnimatorSpec
+                {
+                    DefaultState = "idle",
+                    States = { { "idle", AnimationBuilderKit.Clip(clips, "idle") } }
+                });
+        }
+
         public static void Build()
         {
             SortByYAxis();
+            foreach (var section in SectionNames) EnsureSectionController(section);
             SceneBuilderKit.BuildSceneIfMissing(ScenePath, Populate);
             SceneBuilderKit.AddToBuildSettings(ScenePath);
         }
@@ -349,7 +367,9 @@ namespace Game.EditorTools.SceneBuilders
             if (!CampLayout.Contains(x, y, CampLayout.SectionHalfWidth, CampLayout.SectionHalfDepth))
                 Debug.LogError("BaseCampBuilder: section " + name + " is outside the camp patch.");
 
-            var sprite = LoadFeet(name);
+            var path = ArtFolder + name + ".aseprite";
+            var controller = EnsureSectionController(name);
+            var sprite = AnimationBuilderKit.LoadSprite(path);
             var root = new GameObject(name);
             root.transform.SetParent(parent, false);
             root.transform.position = new Vector3(x, y, 0f);
@@ -367,14 +387,27 @@ namespace Game.EditorTools.SceneBuilders
             visualRenderer.sprite = sprite;
             visualRenderer.sortingOrder = 1;
             AtmosphereKit.AddShadowCaster(visual);
+            visual.AddComponent<Animator>().runtimeAnimatorController = controller;
 
+            // Four copies offset by 2 px (0.0625 units at 32 PPU) make a thicker outline; each animates too.
             var outline = new GameObject("Outline");
             outline.transform.SetParent(root.transform, false);
-            outline.transform.localScale = Vector3.one * 1.1f;
-            var outlineRenderer = outline.AddComponent<SpriteRenderer>();
-            outlineRenderer.sprite = sprite;
-            outlineRenderer.color = new Color(1f, 0.95f, 0.6f);
-            outlineRenderer.sortingOrder = 0;
+            var offsets = new[]
+            {
+                new Vector2(-0.0625f, 0f), new Vector2(0.0625f, 0f),
+                new Vector2(0f, -0.0625f), new Vector2(0f, 0.0625f)
+            };
+            foreach (var offset in offsets)
+            {
+                var copy = new GameObject("OutlineCopy");
+                copy.transform.SetParent(outline.transform, false);
+                copy.transform.localPosition = offset;
+                var copyRenderer = copy.AddComponent<SpriteRenderer>();
+                copyRenderer.sprite = sprite;
+                copyRenderer.color = new Color(1f, 0.95f, 0.6f);
+                copyRenderer.sortingOrder = 0;
+                copy.AddComponent<Animator>().runtimeAnimatorController = controller;
+            }
             outline.SetActive(false);
 
             var hover = root.AddComponent<SectionHover>();
