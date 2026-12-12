@@ -73,6 +73,10 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           show_full_output: true      # Claude's messages in the log, to see why a run went wrong
+          # Parts of a split idea are started by epic.yml through workflow_dispatch, which runs as
+          # github-actions; the action refuses bot actors unless they're listed. Only this repo's own
+          # workflows can dispatch as that bot, and the job's `if` above still limits who starts it.
+          allowed_bots: "github-actions"
           claude_args: >-
             --model sonnet
             --max-turns 30
