@@ -1,0 +1,41 @@
+{
+ "issue": 53,
+ "assets": [
+  {
+   "name": "Blacksmith",
+   "path": "Assets/Art/Props/Blacksmith.aseprite",
+   "generator": "art-src/generators/Blacksmith.py",
+   "width": 80,
+   "height": 56,
+   "tags": [{"name": "idle", "frames": 4, "loops": true}],
+   "notes": "World style, the same 80x56 forge with the same ground line, palette and bark outline. Only the fire moves in the looping 4-frame idle (130 ms each). The hearth's peach/cream glow swells and shrinks and its hot spot bobs. The embers on the coals glint left and right. Three sparks (a cream head with a peach trail) fly out of the hearth mouth and up the stone face, staggered so one is always rising. The white-hot core of the blade on the anvil pulses."
+  },
+  {
+   "name": "Storage",
+   "path": "Assets/Art/Props/Storage.aseprite",
+   "generator": "art-src/generators/Storage.py",
+   "width": 80,
+   "height": 56,
+   "tags": [{"name": "idle", "frames": 4, "loops": true}],
+   "notes": "World style, the same 80x56 storage pile, unchanged apart from the hanging parts. In the looping 4-frame idle (220 ms each), the rope coil on the post swings in the wind like a pendulum from its peg: its bottom moves 0, 1, 2 and 1 px. The rope strands now wind around the coil so the texture moves with it and doesn't shimmer. The balance-scale pans trail by 1 px at the peak. The crates, tarp, barrels and sacks stay still."
+  },
+  {
+   "name": "Kitchen",
+   "path": "Assets/Art/Props/Kitchen.aseprite",
+   "generator": "art-src/generators/Kitchen.py",
+   "width": 80,
+   "height": 56,
+   "tags": [{"name": "idle", "frames": 4, "loops": true}],
+   "notes": "World style, the same 80x56 kitchen. Only the steam and the fire under the pot change in the looping 4-frame idle (150 ms each). Two columns of cream/peach steam puffs rise from the pot. Each puff shrinks as it climbs, ends as a single pale pixel and then fades, staggered so the loop has no seam. The cook fire cycles through four hand-drawn flame shapes: the tongues lean, stretch and settle."
+  },
+  {
+   "name": "Barracks",
+   "path": "Assets/Art/Props/Barracks.aseprite",
+   "generator": "art-src/generators/Barracks.py",
+   "width": 80,
+   "height": 56,
+   "tags": [{"name": "idle", "frames": 4, "loops": true}],
+   "notes": "World style, the same 80x56 tent. Only the clay banner on the ridge pole moves in the looping 4-frame idle (200 ms each). A wave travels along it: the edge at the pole stays fixed and the swallowtail end moves up to 2 px. The cream emblem rides the wave as one piece so it never tears. The tent, weapon stand and dummy stay still."
+  }
+ ]
+}
