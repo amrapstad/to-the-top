@@ -27,3 +27,14 @@
 ## Subtask 5: Add SectionHover MonoBehaviour
 - Added SectionHover.cs (Game.Unity): implements IPointerEnter/Exit/ClickHandler; hover toggles the _outline object and scales to 1.05x, restores on exit; Clicked event carries the serialized CampSection.
   Why: handlers fire because the camera gets a Physics2DRaycaster and sections have BoxCollider2D (builder adds them); guarded _outline null so the component works without an outline; scale is relative to the prefab's localScale captured in Awake so builder-set scales are preserved.
+
+## Subtask 6: Add CampScreen MonoBehaviour
+- Added Assets/Scripts/Unity/CampScreen.cs (Game.Unity), ~48 lines, on the BaseCamp Canvas.
+  Awake wires InfoPanel children by exact name (same style as RunSelectScreen): CloseButton hides the panel,
+  ClimbButton calls Show(CampSection.ClimbTower). Start subscribes every SectionHover.Clicked in the scene
+  to Show; OnDestroy unsubscribes via a tracked List<SectionHover>.
+  Why keep the list instead of FindObjectsByType in OnDestroy: FindObjects returns a fresh array and
+  destroyed objects can be null, so a tracked list avoids relying on find-at-destroy and skips nulls safely.
+- Decision: Show writes CampModel.Name + Resolve into NameText/SoonText (legacy UnityEngine.UI Text,
+  matching RunSelectScreen and the com.unity.ugui package, not TMP). Back button is deliberately not wired here;
+  the scene builder connects it to SceneLoader.LoadMenu per the plan.
