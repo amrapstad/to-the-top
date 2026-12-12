@@ -28,6 +28,9 @@ MAX_BYTES = 30 * 1024 * 1024
 ATTACHMENT = re.compile(
     r"https://github\.com/(?:user-attachments/files/\d+/[^\s)\"'<>]+|[\w.-]+/[\w.-]+/files/\d+/[^\s)\"'<>]+)")
 ASEPRITE_EXT = (".aseprite", ".ase")
+# Must match AnimationBuilderKit.DefaultPixelsPerUnit, so the units here are the units in the game.
+PIXELS_PER_UNIT = 32
+LFS_POINTER = b"version https://git-lfs.github.com/spec/"
 
 
 # ---------------------------------------------------------------- download
@@ -84,6 +87,12 @@ def aseprite_files(url: str) -> dict:
 
 
 # ---------------------------------------------------------------- Aseprite parsing
+def units(info: dict) -> str:
+    """Size in game units, as AnimationBuilderKit imports the file."""
+    return (f"{info['width'] / PIXELS_PER_UNIT:g}x{info['height'] / PIXELS_PER_UNIT:g} units "
+            f"at {PIXELS_PER_UNIT} px/unit")
+
+
 def is_aseprite(data: bytes) -> bool:
     return len(data) >= 128 and struct.unpack_from("<H", data, 4)[0] == 0xA5E0
 
@@ -176,7 +185,7 @@ def report(urls: list) -> str:
             tags = ", ".join(f"`{t['name']}` ({t['frames']} frames, {t['ms']} ms, {'loops' if t['loops'] else 'once'})"
                              for t in info["tags"]) or "NONE (the whole file becomes one clip)"
             lines.append(f"- `{name}`: {info['width']}x{info['height']} px "
-                         f"({info['width'] / 16:g}x{info['height'] / 16:g} units at 16 px/unit), "
+                         f"({units(info)}), "
                          f"{info['frames']} frames, layers {', '.join(info['layers']) or '-'}")
             lines.append(f"  - tags: {tags}")
         lines.append("")
@@ -198,14 +207,22 @@ def branch_report(ref: str, base: str) -> str:
         return "\n".join(lines + ["No generated .aseprite files on this branch."]) + "\n"
     for path in paths:
         try:
-            info = parse(git("show", f"{ref}:{path}"))
-        except (ValueError, struct.error, subprocess.CalledProcessError) as err:
+            data = git("show", f"{ref}:{path}")
+            if data.startswith(LFS_POINTER):
+                # Art is stored in Git LFS, so git show gives the pointer; smudge fetches the real file.
+                data = subprocess.run(["git", "lfs", "smudge", path], input=data,
+                                      capture_output=True, check=True).stdout
+            info = parse(data)
+        except subprocess.CalledProcessError as err:
+            lines.append(f"- `{path}`: ERROR: {err.stderr.decode().strip() or err}")
+            continue
+        except (ValueError, struct.error) as err:
             lines.append(f"- `{path}`: ERROR: {err}")
             continue
         tags = ", ".join(f"`{t['name']}` ({t['frames']} frames, {t['ms']} ms, {'loops' if t['loops'] else 'once'})"
                          for t in info["tags"]) or "none (a still image)"
         lines.append(f"- `{path}`: {info['width']}x{info['height']} px "
-                     f"({info['width'] / 16:g}x{info['height'] / 16:g} units at 16 px/unit), {info['frames']} frames")
+                     f"({units(info)}), {info['frames']} frames")
         lines.append(f"  - tags: {tags}")
     return "\n".join(lines) + "\n"
 
