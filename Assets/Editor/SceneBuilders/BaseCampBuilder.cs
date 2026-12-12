@@ -26,17 +26,22 @@ namespace Game.EditorTools.SceneBuilders
         private static void Populate()
         {
             var cam = SceneBuilderKit.AddCamera();
+            cam.backgroundColor = new Color(0.06f, 0.07f, 0.12f);
             cam.gameObject.AddComponent<Physics2DRaycaster>();
             SceneBuilderKit.AddEventSystem();
             var loader = new GameObject("SceneLoader").AddComponent<SceneLoader>();
 
-            var sky = NewLayer("Layer_Sky");
+            var cave = NewLayer("Layer_Cave");
             var far = NewLayer("Layer_Far");
             var ground = NewLayer("Layer_Ground");
             var mid = NewLayer("Layer_Mid");
             var near = NewLayer("Layer_Near");
+            var crystals = NewLayer("Layer_Crystals");
 
-            AddSprite(sky, "CampSky", Vector2.zero, 2f, 0);
+            AddSprite(cave, "CaveLayer1Void", Vector2.zero, 2f, -4);
+            AddSprite(cave, "CaveLayer2Fog", Vector2.zero, 2f, -3);
+            AddSprite(cave, "CaveLayer3BackPillars", Vector2.zero, 2f, -2);
+            AddSprite(cave, "CaveLayer4FrontPillars", Vector2.zero, 2f, -1);
             AddSprite(far, "CampForestFar", Vector2.zero, 2f, 1);
             AddSprite(ground, "CampBackground", Vector2.zero, 2f, 2);
 
@@ -61,7 +66,46 @@ namespace Game.EditorTools.SceneBuilders
             AddSprite(near, "Bush", new Vector2(-3f, -3.2f), 1.5f, 6);
             AddSprite(near, "Bush", new Vector2(2.5f, -3.5f), 1.5f, 6);
 
+            var cyan = new Color(0.2f, 0.9f, 1f);
+            var violet = new Color(0.7f, 0.4f, 1f);
+            AddCrystal(crystals, "WallCrystal", new Vector2(-6.5f, 4.0f), false, cyan, 0f);
+            AddCrystal(crystals, "WallCrystal2", new Vector2(-1.5f, 4.2f), false, violet, 0.17f);
+            AddCrystal(crystals, "WallCrystal3", new Vector2(3.0f, 4.1f), false, cyan, 0.33f);
+            AddCrystal(crystals, "WallCrystal4", new Vector2(-8.4f, 0.8f), false, cyan, 0.5f);
+            AddCrystal(crystals, "WallCrystal4", new Vector2(8.4f, 0.9f), true, violet, 0.67f);
+            AddCrystal(crystals, "WallCrystal2", new Vector2(8.2f, -3.6f), false, violet, 0.83f);
+
             BuildUi(loader);
+        }
+
+        private static void AddCrystal(Transform parent, string artName, Vector2 position, bool flipX, Color haloColor, float phase)
+        {
+            var go = new GameObject(artName);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = position;
+            go.transform.localScale = Vector3.one * 1.5f;
+            var renderer = go.AddComponent<SpriteRenderer>();
+            renderer.sprite = Load(artName);
+            renderer.sortingOrder = 0;
+            renderer.flipX = flipX;
+
+            var haloGo = new GameObject("Halo");
+            haloGo.transform.SetParent(go.transform, false);
+            haloGo.transform.localPosition = new Vector3(0f, 0.3f, 0f);
+            haloGo.transform.localScale = Vector3.one * 3f;
+            var halo = haloGo.AddComponent<SpriteRenderer>();
+            halo.sprite = AnimationBuilderKit.PlaceholderSprite(AnimationBuilderKit.PlaceholderShape.Circle);
+            halo.color = new Color(haloColor.r, haloColor.g, haloColor.b, 0.4f);
+            halo.sortingOrder = -1;
+
+            var pulse = go.AddComponent<GlowPulseBehaviour>();
+            var so = new UnityEditor.SerializedObject(pulse);
+            so.FindProperty("_halo").objectReferenceValue = halo;
+            so.FindProperty("_phase").floatValue = phase;
+            so.FindProperty("_period").floatValue = 3f;
+            so.FindProperty("_min").floatValue = 0.15f;
+            so.FindProperty("_max").floatValue = 0.6f;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static Transform NewLayer(string name)
