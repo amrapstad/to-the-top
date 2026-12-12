@@ -152,7 +152,8 @@ jobs:
             Pick the style per asset: characters, enemies, props, UI and tiles use `world`; ability
             effects, pickups' glow and environment atmosphere (fireflies, magic, weather) use `effects`.
             Use only that style's palette colors and follow its rules (world: outline in bark,
-            4-5 colors; effects: no outline, more frames, glow and sparkle). Mention the chosen style
+            8 colors, 10 per background layer; two shade steps, small gradients; effects: no outline,
+            8-16 frames, up to 16 colors, glow and sparkle). Mention the chosen style
             in each asset's notes. Run python3 scripts/pixelart.py style if you edited style.json.
 
             For each asset:

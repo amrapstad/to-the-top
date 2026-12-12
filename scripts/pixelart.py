@@ -12,7 +12,7 @@ A generator script:
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts"))
     from pixelart import Sprite
 
-    s = Sprite(16, 24)                          # canvas in pixels; 16 px = 1 Unity unit
+    s = Sprite(16, 24)                          # canvas in pixels; 32 px = 1 Unity unit
     def body(squash=0, lift=0):
         c = s.canvas()                          # empty frame; colors are art-src/style.json names
         c.ellipse(7.5, 23 - lift - (8 - squash) / 2, 6 + squash / 2, (8 - squash) / 2, "green")
@@ -653,11 +653,13 @@ def check_style() -> int:
             errors.append(f"palette color {name!r} is not #rrggbb: {value!r}")
     if "pixels_per_unit" not in style:
         errors.append("style.json has no 'pixels_per_unit'")
+    elif style.get("pixels_per_unit") != 32:
+        errors.append(f"pixels_per_unit must be 32, got {style.get('pixels_per_unit')!r}")
     styles = style.get("styles", {})
     if not isinstance(styles, dict):
         errors.append(f"'styles' must be an object, got {type(styles).__name__}")
         styles = {}
-    for wanted in ("world", "effects"):
+    for wanted in ("world", "effects", "background"):
         if wanted not in styles:
             errors.append(f"style.json has no style {wanted!r}")
     for s, spec in styles.items():
@@ -677,6 +679,21 @@ def check_style() -> int:
             for name in names:
                 if name not in palette:
                     errors.append(f"style {s!r} uses unknown color {name!r}")
+
+    def rules_text(s: str) -> str:
+        spec = styles.get(s)
+        if isinstance(spec, dict) and isinstance(spec.get("rules"), list):
+            return " ".join(str(r) for r in spec["rules"]).lower()
+        return ""
+
+    for s, required in (("background", ["one layer per sprite", "multiple of 32"]),
+                        ("effects", ["8 to 16 frames", "at most 16 colors"]),
+                        ("world", ["at most 8 colors"])):
+        text = rules_text(s)
+        for phrase in required:
+            if phrase not in text:
+                errors.append(f"style {s!r} rule missing: {phrase!r}")
+
     for name in LEGACY_COLORS:
         if name not in palette:
             errors.append(f"palette lost the legacy color {name!r}")
@@ -686,6 +703,15 @@ def check_style() -> int:
     if not errors:
         print("Style is valid.")
     return len(errors)
+
+
+def ppu() -> int:
+    """Pixels per Unity unit from style.json, falling back to 32 on any error."""
+    try:
+        value = load_style().get("pixels_per_unit", 32)
+        return int(value) if isinstance(value, (int, float)) else 32
+    except Exception:
+        return 32
 
 
 def comment(manifest_path: str, repo: str, ref: str, round_no: int) -> str:
@@ -699,7 +725,7 @@ def comment(manifest_path: str, repo: str, ref: str, round_no: int) -> str:
         name = a["name"]
         tags = a.get("tags", [])
         lines.append(f"### {name}")
-        size = f"{a['width']}x{a['height']} px ({a['width'] / 16:g}x{a['height'] / 16:g} units)"
+        size = f"{a['width']}x{a['height']} px ({a['width'] / ppu():g}x{a['height'] / ppu():g} units)"
         lines.append(f"`{a['path']}` · {size} · generator `{a['generator']}`")
         lines.append("")
         if tags:

@@ -1,0 +1,14 @@
+{"issue": 43, "assets": [
+  {"name": "TmpBgSky", "path": "Assets/Art/Props/TmpBgSky.aseprite", "generator": "art-src/generators/TmpBgSky.py",
+   "width": 384, "height": 192, "tags": [],
+   "notes": "Temporary sample, delete before release. Background style (world palette, no outline, 8 colors): solid bands from deep-dusk at the top through dusk, dusk-blue and soft-sky to peach and cream at the horizon, joined by 12-row ordered dithers, so the gradient uses palette colors only. Round 2 redraws it at 384x192 (12x6 units at 32 px/unit), adds faint stars and five tiling clouds with a lit top-left rim and a dithered shadowed base."},
+  {"name": "TmpBgMountains", "path": "Assets/Art/Props/TmpBgMountains.aseprite", "generator": "art-src/generators/TmpBgMountains.py",
+   "width": 384, "height": 192, "tags": [],
+   "notes": "Temporary sample, delete before release. Background style, no outline, 7 colors, transparent above: a jagged far ridge (soft-sky to dusk-blue lit faces, dusk shadow faces, cream/pale-stone snow caps) overlapped by a nearer stone ridge (pale-stone to stone ramp, deep-dusk shadow, pale-stone mist at its foot). Round 2 is 384x192 with noisy, tiling ridgelines, dithered ramps on every face that are lighter at the crest, and tapered shadow folds that give the lit faces volume."},
+  {"name": "TmpBgTrees", "path": "Assets/Art/Props/TmpBgTrees.aseprite", "generator": "art-src/generators/TmpBgTrees.py",
+   "width": 384, "height": 192, "tags": [],
+   "notes": "Temporary sample, delete before release. Background style, no outline, transparent, 7 colors: tall tiered pines with ragged skirts and shadowed tier overlaps, plus round broadleaf trees built from clumps, all in the three greens (fern light top-left, leaf base, pine shade bottom-right) as dithered ramps, with bark trunks. Round 2 is 384x192 with a hazier sage/moss back row for depth and a ragged undergrowth strip at the bottom; the layer tiles."},
+  {"name": "TmpFirefly", "path": "Assets/Art/Effects/TmpFirefly.aseprite", "generator": "art-src/generators/TmpFirefly.py",
+   "width": 32, "height": 32, "tags": [{"name": "glow", "frames": 8, "loops": true}],
+   "notes": "Temporary sample, delete before release. Effects style, no outline, 3 colors (well under the 16 cap): a glow-white core in a sun glow inside a neon-lime halo whose rim thins out as an ordered dither. Round 2 is 32x32 with 8 frames: it swells from an ember to a peak with cross rays, the rays detach into glints that drift out on the diagonals, then it fades back. Placed on the layers, it is clearly the most vivid thing on screen."}
+]}

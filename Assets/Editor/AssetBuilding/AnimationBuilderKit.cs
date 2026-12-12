@@ -36,7 +36,7 @@ namespace Game.EditorTools.AssetBuilding
     /// </summary>
     public static class AnimationBuilderKit
     {
-        public const int DefaultPixelsPerUnit = 16;
+        public const int DefaultPixelsPerUnit = 32;
 
         // ---------------------------------------------------------------- Aseprite import
 
@@ -404,7 +404,7 @@ namespace Game.EditorTools.AssetBuilding
         }
 
         /// <summary>
-        /// A white 16x16 square or circle sprite (1 unit, pivot at the bottom center), created once under
+        /// A white 32x32 square or circle sprite (1 unit, pivot at the bottom center), created once under
         /// Assets/Art/Placeholders by Unity itself. Tint it with SpriteRenderer.color or Image.color.
         /// </summary>
         public static Sprite PlaceholderSprite(PlaceholderShape shape)
@@ -451,7 +451,7 @@ namespace Game.EditorTools.AssetBuilding
             public int Count = 12;
             public float Speed = 3f;
             public float Lifetime = 0.5f;
-            /// <summary>World units. At 16 pixels per unit, 0.125 is a 2-pixel square.</summary>
+            /// <summary>World units. At 32 pixels per unit, 0.125 is a 4-pixel square.</summary>
             public float Size = 0.125f;
             public float Gravity = 1f;
             /// <summary>Destroy the effect object when it has finished playing.</summary>

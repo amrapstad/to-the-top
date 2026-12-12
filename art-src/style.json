@@ -1,6 +1,6 @@
 {
   "about": "Shared look for generated art. Generator scripts use these color names (pixelart.py). Edit freely: the next generated asset follows it.",
-  "pixels_per_unit": 16,
+  "pixels_per_unit": 32,
   "palette": {
     "night":      "#1a1c2c",
     "plum":       "#5d275d",
@@ -33,28 +33,36 @@
     "neon-lime":        "#9dff1a",
     "violet":            "#9b3dff",
     "hot-orange":        "#ff6a00",
-    "glow-white":        "#ffffff"
+    "glow-white":        "#ffffff",
+    "deep-dusk":   "#3b3550",
+    "dusk-blue":   "#6e7ba0",
+    "soft-sky":    "#9fbfd6",
+    "peach":        "#e8b98f",
+    "pale-stone":  "#b9ae9a",
+    "pine":          "#3f5f3f",
+    "leaf":          "#5f8a4a",
+    "fern":          "#86ad5c"
   },
   "rules": [
     "Outlining depends on the style: world sprites get a 1 px outline (Canvas.outline) in bark, effects get no outline (see styles).",
     "Light comes from the top-left: shade the bottom-right edge one step darker, highlight the top-left with a lighter color.",
-    "Use only palette colors. The cap of 4-5 colors per sprite plus the outline applies to the world style only.",
+    "Use only palette colors. The cap of 8 colors per sprite (10 per background layer) plus the outline applies to the world style only.",
     "Characters and enemies stand on the bottom row of the canvas (pivot is bottom center); keep the feet on that row unless the animation lifts them.",
     "Keep proportions and position identical across frames; move only what the animation moves.",
-    "Readable silhouette at game size first, details second. No single stray pixels, no gradients, no anti-aliasing.",
-    "Sizes: small enemies and pickups 16x16 to 16x24, characters 16x32 to 24x32, effects 16x16 to 32x32.",
+    "Readable silhouette at game size first, details second. No single stray pixels, no anti-aliasing, no off-palette colors. Small gradients are allowed only as dithered or banded ramps of 3-4 palette tones.",
+    "Sizes at 32 px per unit: small enemies and pickups 32x32 to 32x48, characters 32x64 to 48x64, effects 32x32 to 64x64.",
     "Pick a style per asset from styles (world or effects) and follow its rules."
   ],
   "styles": {
     "world": {
       "about": "Calm, cozy, muted and warm look for the world itself.",
-      "palette": ["cream", "sand", "clay", "rust", "moss", "sage", "stone", "dusk", "bark"],
+      "palette": ["cream", "sand", "clay", "rust", "moss", "sage", "stone", "dusk", "bark", "deep-dusk", "dusk-blue", "soft-sky", "peach", "pale-stone", "pine", "leaf", "fern"],
       "rules": [
         "Used for characters, enemies, props, UI and tiles.",
         "Muted, warm, lowish-saturation colors only; no pure black, no neon.",
-        "At most 4-5 colors per sprite plus the outline.",
+        "At most 8 colors per sprite plus the outline.",
         "Outline every sprite with 1 px in 'bark' (a dark warm tone, never black, never 'night').",
-        "Simple shapes and soft shading: one shade step, light from the top-left."
+        "Two shade steps (shadow, base, light), light from the top-left, small texture details and small dithered or banded gradients allowed. Silhouettes with more shape: varied, tapered, irregular, with volume, never flat blobs. Always duller than effects."
       ]
     },
     "effects": {
@@ -64,8 +72,20 @@
         "Used for ability effects, pickups' glow and environment atmosphere (fireflies, magic, weather).",
         "Saturated bright colors (magenta, electric-cyan, sun, neon-lime).",
         "No outline.",
-        "More frames than world sprites: at least 4 for loops, with glow and sparkle details (a bright 'glow-white' core, a softer ring).",
+        "Animations have 8 to 16 frames, with glow and sparkle details (a bright 'glow-white' core, a softer ring).",
+        "At most 16 colors per animation.",
         "Must stay readable against the dim world, so keep them brighter than any world color."
+      ]
+    },
+    "background": {
+      "about": "Layered backdrop sprites (sky, mountains, trees, ground) that can parallax later.",
+      "palette": ["cream", "sand", "clay", "rust", "moss", "sage", "stone", "dusk", "bark", "deep-dusk", "dusk-blue", "soft-sky", "peach", "pale-stone", "pine", "leaf", "fern"],
+      "rules": [
+        "One layer per sprite: sky, far mountains, near trees, ground, each its own asset.",
+        "Transparent except the sky layer.",
+        "All layers have the same height; the width is a multiple of 32 px so the layer tiles and scrolls.",
+        "At most 10 colors per layer, no outline.",
+        "World palette only, small dithered or banded gradients allowed; always duller than effects."
       ]
     }
   }
