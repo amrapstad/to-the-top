@@ -133,7 +133,9 @@ jobs:
             **Technical approach:** 3-8 bullets: systems/classes touched, data, Unity Gaming Services if any
             **Manual Unity work:** steps a human must do in the Editor (or "none"). New scenes, and
             prefabs/animations/effects built from an .aseprite file in Assets/Art (attached or generated)
-            or from placeholders, are made by builder scripts, so they are not manual. Drawing "Needs art"
+            or from placeholders, are made by builder scripts, so they are not manual. A builder change to a scene
+            that already exists needs one step: "Tools > Rebuild Scene > <Name>" in Unity (never "delete
+            the scene"). Drawing "Needs art"
             files is: say which .aseprite file and which tags the owner should add later.
             **Size:** S / M / L. S/M: one PR of up to about 8 small subtasks (1-3 files each). L: more
             than that, or several features the owner would want to playtest separately.

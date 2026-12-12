@@ -12,7 +12,7 @@ namespace Game.EditorTools.SceneBuilders
     /// </summary>
     public static class RunSelectBuilder
     {
-        private const string ScenePath = "Assets/Scenes/" + SceneNames.RunSelect + ".unity";
+        public const string ScenePath = "Assets/Scenes/" + SceneNames.RunSelect + ".unity";
 
         public static void Build()
         {

@@ -17,7 +17,7 @@ namespace Game.EditorTools.SceneBuilders
     /// </summary>
     public static class BaseCampBuilder
     {
-        private const string ScenePath = "Assets/Scenes/" + SceneNames.BaseCamp + ".unity";
+        public const string ScenePath = "Assets/Scenes/" + SceneNames.BaseCamp + ".unity";
         private const string ArtFolder = "Assets/Art/Props/";
 
         public static void Build()
