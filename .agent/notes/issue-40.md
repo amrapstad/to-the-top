@@ -6,3 +6,10 @@
 - Added CampSection enum (Blacksmith, Storage, Kitchen, Barracks, ClimbTower), CampModel.Resolve/Name (both switch with explicit cases, default throws ArgumentOutOfRangeException, mirroring MainMenuModel style), and SceneNames.BaseCamp after Game.
 - Tests: new CampModelTests.cs with the plan's test names/values; added BaseCamp assertion to SceneNamesTests.Names_AreExpected.
 - Decision: kept Name's ClimbTower display as "Climb tower" (two words) per spec; Resolve shares one ComingSoon const so panels can't drift. No new packages.
+
+## Subtask 2: Add ParallaxMath
+
+## Subtask 2: Add ParallaxMath (done)
+- Added Assets/Scripts/Core/ParallaxMath.cs: Offset clamps mouse with Math.Max/Min to -1..1 then returns -clamped*depth*maxShift. Used System.Math only, no UnityEngine, per Core rules.
+- Tests: Assets/Tests/EditMode/ParallaxMathTests.cs with the plan's eight names/values.
+- Decision: plain arithmetic instead of Mathf.Clamp so Core stays engine-free and tests run without a UnityEngine dependency; depth 0 returns 0f naturally (no special case).
