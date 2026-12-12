@@ -1,0 +1,140 @@
+{
+ "issue": 40,
+ "assets": [
+  {
+   "name": "CampBackground",
+   "path": "Assets/Art/Props/CampBackground.aseprite",
+   "generator": "art-src/generators/CampBackground.py",
+   "width": 320,
+   "height": 180,
+   "tags": [],
+   "notes": "Background style (world palette, no outline, 10 colors). Round 4 follows the art direction's one-layer-per-sprite rule: this is now only the ground layer, transparent above the treeline, with no trees, rocks, lamps or other objects baked in. It shows a forest clearing: dark forest floor at the edges for the tree sprites, a lit grassy hollow, sand paths from a central fire ring to four ragged packed-earth clearings (blacksmith top-left, storage top-right, kitchen bottom-center, barracks bottom-right), a trail into the woods, and plain grass in the bottom-left for the Climb tower button."
+  },
+  {
+   "name": "CampSky",
+   "path": "Assets/Art/Props/CampSky.aseprite",
+   "generator": "art-src/generators/CampSky.py",
+   "width": 320,
+   "height": 180,
+   "tags": [],
+   "notes": "New in round 4. Background style, and the only opaque layer: banded dusk sky from deep-dusk to a peach glow at the horizon, soft clouds, a few small stars, and the tall tower rising faintly out of frame (its base hides behind the forest). It's 320 px wide (10 x 32) and the clouds wrap, so it tiles."
+  },
+  {
+   "name": "CampForestFar",
+   "path": "Assets/Art/Props/CampForestFar.aseprite",
+   "generator": "art-src/generators/CampForestFar.py",
+   "width": 320,
+   "height": 180,
+   "tags": [],
+   "notes": "New in round 4. Background style, transparent above the trees: the thick, dense forest wall around the camp, drawn as three rows of tightly packed pines (hazy dusk at the back, deep-dusk in the middle, pine and leaf in front) against the glowing horizon. Every tree wraps at the edges, so the 320 px layer tiles for parallax."
+  },
+  {
+   "name": "PineTree",
+   "path": "Assets/Art/Props/PineTree.aseprite",
+   "generator": "art-src/generators/PineTree.py",
+   "width": 32,
+   "height": 64,
+   "tags": [],
+   "notes": "New in round 4. World style, bark outline, lit from the top-left. A tall forest pine with five drooping, slightly off-center tiers, each lit fern on top and casting a shadow on the tier below. It's a separate sprite so the scene can place many of them at different depths (flipped or scaled) to make the forest around the camp dense."
+  },
+  {
+   "name": "OakTree",
+   "path": "Assets/Art/Props/OakTree.aseprite",
+   "generator": "art-src/generators/OakTree.py",
+   "width": 48,
+   "height": 56,
+   "tags": [],
+   "notes": "New in round 4. World style, bark outline, lit from the top-left. A broad leafy tree to mix in with the pines: a crown of overlapping leaf clumps, each lit fern on its upper-left and dropping a shadow on the clumps behind, on a rust trunk with a root flare."
+  },
+  {
+   "name": "Rock",
+   "path": "Assets/Art/Props/Rock.aseprite",
+   "generator": "art-src/generators/Rock.py",
+   "width": 24,
+   "height": 16,
+   "tags": [],
+   "notes": "New in round 4. World style, bark outline. Two faceted boulders leaning together, pale-stone toward the light and stone/dusk in the shade, with a moss cap. A separate sprite for the forest floor and clearing edges."
+  },
+  {
+   "name": "Bush",
+   "path": "Assets/Art/Props/Bush.aseprite",
+   "generator": "art-src/generators/Bush.py",
+   "width": 24,
+   "height": 16,
+   "tags": [],
+   "notes": "New in round 4. World style, bark outline. A low round shrub of three leaf lumps with a few peach berries, to fill the gaps between trunks and soften the clearing edge. A separate sprite."
+  },
+  {
+   "name": "Lantern",
+   "path": "Assets/Art/Props/Lantern.aseprite",
+   "generator": "art-src/generators/Lantern.py",
+   "width": 16,
+   "height": 32,
+   "tags": [],
+   "notes": "New in round 4. World style, bark outline. A wooden lamp post on a stone foot with a crossarm and a hanging iron lantern glowing cream to peach. A separate sprite so lamps can line the paths one by one."
+  },
+  {
+   "name": "Banner",
+   "path": "Assets/Art/Props/Banner.aseprite",
+   "generator": "art-src/generators/Banner.py",
+   "width": 16,
+   "height": 40,
+   "tags": [],
+   "notes": "New in round 4. World style, bark outline. A swallowtail clay banner with folds and a cream tower emblem on a tall pole with a sand finial, for around the central fire. A separate sprite (it was baked into the background before)."
+  },
+  {
+   "name": "Campfire",
+   "path": "Assets/Art/Props/Campfire.aseprite",
+   "generator": "art-src/generators/Campfire.py",
+   "width": 32,
+   "height": 24,
+   "tags": [],
+   "notes": "New in round 4. World style, 8 colors plus the bark outline. The camp's central fire as a still (fire animation is out of scope): a stone ring around crossed logs and a three-tongue flame, cream at the core through peach and clay to rust tips. It sits on the scorched fire ring in the ground layer."
+  },
+  {
+   "name": "Palisade",
+   "path": "Assets/Art/Props/Palisade.aseprite",
+   "generator": "art-src/generators/Palisade.py",
+   "width": 64,
+   "height": 40,
+   "tags": [],
+   "notes": "New in round 4. World style, bark outline. A 64 px section of sharpened log wall with uneven stake heights, lit clay and shaded rust sides, and two rope bands. Sections tile side by side, so the scene can fence the clearing off from the forest (acceptance criterion 6) as separate parallax pieces."
+  },
+  {
+   "name": "Blacksmith",
+   "path": "Assets/Art/Props/Blacksmith.aseprite",
+   "generator": "art-src/generators/Blacksmith.py",
+   "width": 80,
+   "height": 56,
+   "tags": [],
+   "notes": "World style: 8 colors plus the bark outline, lit from the top-left. Redrawn from scratch: a stone-block forge with a tall tapered chimney and an arched hearth glowing cream to peach to clay over coals, and a plank lean-to on a post with a hammer, tongs, horseshoe and file hanging from it. It also has an anvil with a hot blade on a stump, a rack of two swords and an axe with a spear behind, bellows, and a coal pile with embers. The brief's rust, orange and grey are rust/clay, peach/cream and stone/pale-stone/dusk. Unchanged in round 4: it already follows the art direction (8 colors plus the bark outline)."
+  },
+  {
+   "name": "Storage",
+   "path": "Assets/Art/Props/Storage.aseprite",
+   "generator": "art-src/generators/Storage.py",
+   "width": 80,
+   "height": 56,
+   "tags": [],
+   "notes": "World style: 8 colors plus the bark outline, lit from the top-left. Redrawn from scratch as a pile: braced sand crates under a sage tarp lashed down with rope, a heap of tied cream sacks, and two clay barrels with stone hoops. A post's crossarm holds a hanging balance scale with a weight and grain on its pans, and a twisted rope coil hangs on the post. Each object gets its own bark outline so the stack stays readable. Unchanged in round 4: it already follows the art direction (8 colors plus the bark outline)."
+  },
+  {
+   "name": "Kitchen",
+   "path": "Assets/Art/Props/Kitchen.aseprite",
+   "generator": "art-src/generators/Kitchen.py",
+   "width": 80,
+   "height": 56,
+   "tags": [],
+   "notes": "World style: 8 colors plus the bark outline, lit from the top-left. Redrawn from scratch: a lashed tripod over a stone-ring fire hangs an iron pot of stew on a chain, with vapor puffing up. A drying line between two poles carries leaf-green herb bundles and two hams, and a long plank table holds bread, cheese, a bowl and a jug, next to a water barrel with a ladle. The brief's red, orange and cream are rust, clay, peach and cream. Unchanged in round 4: it already follows the art direction (8 colors plus the bark outline)."
+  },
+  {
+   "name": "Barracks",
+   "path": "Assets/Art/Props/Barracks.aseprite",
+   "generator": "art-src/generators/Barracks.py",
+   "width": 80,
+   "height": 56,
+   "tags": [],
+   "notes": "World style: 8 colors plus the bark outline, lit from the top-left. Redrawn from scratch: a large ridge tent at three-quarters view with a lit cream-to-sage gable, flaps tied back on a dusk interior holding two clay bedrolls and a cream pillow, a long shaded sage side with seams, and guy ropes. A swallowtail clay banner flies from the ridge pole, a weapon stand holds two spears and a round clay shield, and a straw training dummy with rope bands and a target patch stands on the right. Unchanged in round 4: it already follows the art direction (8 colors plus the bark outline)."
+  }
+ ]
+}
