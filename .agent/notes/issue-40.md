@@ -38,3 +38,11 @@
 - Decision: Show writes CampModel.Name + Resolve into NameText/SoonText (legacy UnityEngine.UI Text,
   matching RunSelectScreen and the com.unity.ugui package, not TMP). Back button is deliberately not wired here;
   the scene builder connects it to SceneLoader.LoadMenu per the plan.
+
+## Subtask 7: Build the BaseCamp scene
+(Builder subtask: done by Claude Code directly.)
+Added BaseCampBuilder (copies RunSelectBuilder structure). Five ParallaxLayer objects hold all sprites, so hit areas
+move with what is drawn; _depth set through SerializedObject. Physics2DRaycaster on the camera lets SectionHover's
+pointer interfaces work with the Input System. Section collider = sprite.bounds.size on the scaled root; InfoPanel is
+created last and inactive so it draws on top. Enum set by enumValueIndex = (int)CampSection (assumes enum order
+Blacksmith, Storage, Kitchen, Barracks, ClimbTower with no explicit values). Could not run Unity here.
