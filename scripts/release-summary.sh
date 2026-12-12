@@ -33,7 +33,7 @@ body() {
     echo "|---|---|---|"
     for n in "${prs[@]}"; do
       gh pr view "$n" --json number,title,labels,headRefName \
-        -q 'select(.headRefName != "main") | "| #\(.number) | \([.labels[].name | select(. == "product" or . == "pipeline")][0] // "?")\(if ([.labels[].name] | index("bug")) then ", bug" else "" end) | \(.title) |"' \
+        -q 'select(.headRefName != "main") | "| #\(.number) | \([.labels[].name | select(. == "product" or . == "pipeline")][0] // "?")\(if ([.labels[].name] | index("bug")) then ", bug" elif ([.labels[].name] | index("improvement")) then ", improvement" else "" end) | \(.title) |"' \
         2>/dev/null || echo "| #$n | ? | (not found) |"
     done
   fi

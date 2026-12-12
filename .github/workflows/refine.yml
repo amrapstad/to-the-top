@@ -188,6 +188,36 @@ jobs:
             **Open questions:** only what blocks (e.g. the report can't be matched to the code: ask for
             the missing detail); suggest a default answer for each.
 
+            AN IMPROVEMENT (the issue has the label `improvement`, from the Improvement form) changes a
+            feature that already works as built. It gets a CHANGE spec instead of the format above.
+            First find out what was promised and built, as for a bug: for every issue under "Which
+            feature?" (and any #N in the issue) read its latest spec and plan comments, its merged PR
+            and .agent/notes/issue-N.md ("not sure": find the feature from the code and closed issues).
+            Read the code and the EditMode tests that cover it. The Visuals choice works as for an idea,
+            but "Keep the current look" means: what exists stays as it is, and anything new looks like
+            its neighbours (built-in, or a placeholder where drawn art is missing). Write spec.md:
+
+            <!-- refined-spec -->
+            ## Change spec for #${{ env.ISSUE }}
+            **Improves:** #N (title), built in PR #M. One line per feature involved.
+            **Now / after:** a short table | Aspect | Now | After |, with the real values from the code
+            (e.g. jump height 2.1 units -> 3 units) and where each lives (file, field or constant).
+            **Scope:** what changes, and explicitly what stays as it is.
+            **Acceptance criteria:** numbered and testable. Quote each acceptance criterion of the
+            original spec that this change replaces, with its new wording; the others must still hold.
+            **Tests to update:** every existing test that expects the old behaviour: file, test name,
+            old expected value -> new one. "none" if no test covers it. Plus the new test cases.
+            **Visuals:** only when something visible changes: the same table and Sources as an idea's
+            Visuals, one row per element that changes. Leave it out otherwise.
+            **Art to generate:** exactly as for an idea, only when there are Generate rows. A brief may
+            name an existing file under Assets/Art to redraw: say so, it replaces that file.
+            **Technical approach:** 2-6 bullets. Change what's there; no rewrites or refactors the
+            change doesn't need.
+            **Manual Unity work:** steps in the Editor, or "none".
+            **Size:** S / M / L. A change of Size L gets a split, exactly as for an idea.
+            **Open questions:** only what truly blocks; suggest a default answer for each (e.g. an exact
+            number when the owner wrote "a bit faster").
+
             Keep it under 500 words.
 
             YOUR RESULT IS THE FILE spec.md. Create it with the Write tool in the current directory;
