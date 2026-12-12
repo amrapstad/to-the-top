@@ -23,3 +23,7 @@
 - Added ParallaxLayer.cs (Game.Unity): SerializeField _depth/_maxShift, caches start pos in Awake, applies ParallaxMath.Offset per axis in LateUpdate.
 - Added "Unity.InputSystem" to Game.Unity.asmdef references (existing package, no new package).
 - Decision: Mouse.current from the Input System only (no UnityEngine.Input, per project rules); LateUpdate so layers don't fight order-of-update; mouse==null guard for editor/missing device.
+
+## Subtask 5: Add SectionHover MonoBehaviour
+- Added SectionHover.cs (Game.Unity): implements IPointerEnter/Exit/ClickHandler; hover toggles the _outline object and scales to 1.05x, restores on exit; Clicked event carries the serialized CampSection.
+  Why: handlers fire because the camera gets a Physics2DRaycaster and sections have BoxCollider2D (builder adds them); guarded _outline null so the component works without an outline; scale is relative to the prefab's localScale captured in Awake so builder-set scales are preserved.
