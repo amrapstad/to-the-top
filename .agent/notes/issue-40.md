@@ -18,3 +18,8 @@
 - #40 subtask 3: RunSelectScreen.Refresh now loads SceneNames.BaseCamp instead of SceneNames.Game (line 112).
   Why: spec says Play on a run slot enters the new BaseCamp scene; Game scene stays on disk, unused, per spec open question.
   No other changes; SceneNames.BaseCamp already existed in Core.
+
+## Subtask 4: Add ParallaxLayer MonoBehaviour
+- Added ParallaxLayer.cs (Game.Unity): SerializeField _depth/_maxShift, caches start pos in Awake, applies ParallaxMath.Offset per axis in LateUpdate.
+- Added "Unity.InputSystem" to Game.Unity.asmdef references (existing package, no new package).
+- Decision: Mouse.current from the Input System only (no UnityEngine.Input, per project rules); LateUpdate so layers don't fight order-of-update; mouse==null guard for editor/missing device.
