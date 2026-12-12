@@ -30,17 +30,16 @@ namespace Game.EditorTools.SceneBuilders
             SceneBuilderKit.AddEventSystem();
             var loader = new GameObject("SceneLoader").AddComponent<SceneLoader>();
 
-            var sky = NewLayer("Layer_Sky", 0.15f);
-            var far = NewLayer("Layer_Far", 0.3f);
-            var ground = NewLayer("Layer_Ground", 0.5f);
-            var mid = NewLayer("Layer_Mid", 0.5f);
-            var near = NewLayer("Layer_Near", 1.0f);
+            var sky = NewLayer("Layer_Sky");
+            var far = NewLayer("Layer_Far");
+            var ground = NewLayer("Layer_Ground");
+            var mid = NewLayer("Layer_Mid");
+            var near = NewLayer("Layer_Near");
 
             AddSprite(sky, "CampSky", Vector2.zero, 2f, 0);
             AddSprite(far, "CampForestFar", Vector2.zero, 2f, 1);
             AddSprite(ground, "CampBackground", Vector2.zero, 2f, 2);
 
-            AddSprite(mid, "Palisade", new Vector2(0f, 3.6f), 1.5f, 3);
             AddSprite(mid, "Campfire", Vector2.zero, 1.5f, 4);
             AddSprite(mid, "Lantern", new Vector2(-2.5f, 0.8f), 1.5f, 4);
             AddSprite(mid, "Lantern", new Vector2(2.5f, 0.8f), 1.5f, 4);
@@ -65,19 +64,9 @@ namespace Game.EditorTools.SceneBuilders
             BuildUi(loader);
         }
 
-        private static Transform NewLayer(string name, float depth)
+        private static Transform NewLayer(string name)
         {
-            var go = new GameObject(name);
-            var layer = go.AddComponent<ParallaxLayer>();
-            SetFloat(layer, "_depth", depth);
-            return go.transform;
-        }
-
-        private static void SetFloat(Object target, string field, float value)
-        {
-            var serialized = new UnityEditor.SerializedObject(target);
-            serialized.FindProperty(field).floatValue = value;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return new GameObject(name).transform;
         }
 
         private static Sprite Load(string name)
@@ -138,7 +127,7 @@ namespace Game.EditorTools.SceneBuilders
             var root = canvas.transform;
 
             SceneBuilderKit.AddButton(root, "ClimbButton", "Climb tower",
-                                      new Vector2(-700f, -480f), new Vector2(400f, 100f));
+                                      new Vector2(700f, -480f), new Vector2(400f, 100f));
             var back = SceneBuilderKit.AddButton(root, "BackButton", "Back to menu",
                                                  new Vector2(-780f, 480f), new Vector2(300f, 80f));
             SceneBuilderKit.AddClick(back, loader.LoadMenu);
