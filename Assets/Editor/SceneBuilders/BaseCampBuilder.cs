@@ -2,14 +2,17 @@ using Game.Core;
 using Game.EditorTools.AssetBuilding;
 using Game.EditorTools.SceneBuilding;
 using Game.Unity;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
 namespace Game.EditorTools.SceneBuilders
 {
     /// <summary>
-    /// Builds the BaseCamp scene (#40). CampScreen finds UI children by exact name, so names here must not change.
+    /// Builds the BaseCamp scene (#40): the camp on the cave floor, lit by fire, lanterns and crystals (#50, #51). CampScreen finds UI children by exact name, so names here must not change.
     /// Run: Unity -batchmode -quit -projectPath . -executeMethod Game.EditorTools.SceneBuilders.BaseCampBuilder.Build
     /// </summary>
     public static class BaseCampBuilder
@@ -19,77 +22,120 @@ namespace Game.EditorTools.SceneBuilders
 
         public static void Build()
         {
+            SortByYAxis();
             SceneBuilderKit.BuildSceneIfMissing(ScenePath, Populate);
             SceneBuilderKit.AddToBuildSettings(ScenePath);
         }
 
+        private const string Renderer2DPath = "Assets/Settings/Renderer2D.asset";
+
+        /// <summary>Isometric draw order: the 2D renderer sorts sprites along the Y axis, so a sprite
+        /// lower on screen is drawn in front. Set on the renderer asset through Unity.</summary>
+        private static void SortByYAxis()
+        {
+            var renderer = AssetDatabase.LoadMainAssetAtPath(Renderer2DPath);
+            if (renderer == null)
+            {
+                Debug.LogError("BaseCampBuilder: " + Renderer2DPath + " not found; isometric sorting not set.");
+                return;
+            }
+            var so = new SerializedObject(renderer);
+            so.FindProperty("m_TransparencySortMode").intValue = (int)TransparencySortMode.CustomAxis;
+            so.FindProperty("m_TransparencySortAxis").vector3Value = Vector3.up;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
+        }
+
+        // Pixel-exact view: 640 x 360 px of art at 32 px per unit (x3 at 1920 x 1080); all art at scale 1.
+        private const float ViewHalfHeight = 5.625f;
+
+        // Sorting: the cave and crystals below everything; the floor at 0; props and sections at 1,
+        // drawn back to front by their feet (Renderer2D sorts along Y), so lower is in front.
+        private const int PropOrder = 1;
+
+        private static readonly Color CaveLight = new Color(0.62f, 0.62f, 0.85f);
+        private static readonly Color FireLight = new Color(1f, 0.66f, 0.38f);
+        private static readonly Color LanternLight = new Color(1f, 0.8f, 0.5f);
+        private static readonly Color Cyan = new Color(0.2f, 0.9f, 1f);
+        private static readonly Color Violet = new Color(0.7f, 0.4f, 1f);
+
         private static void Populate()
         {
             var cam = SceneBuilderKit.AddCamera();
+            cam.orthographicSize = ViewHalfHeight;
             cam.backgroundColor = new Color(0.06f, 0.07f, 0.12f);
-            cam.orthographic = false;
-            cam.fieldOfView = 40f;
-            cam.nearClipPlane = 0.3f;
-            cam.farClipPlane = 100f;
-            cam.transform.position = new Vector3(0f, 7f, -10f);
-            cam.transform.rotation = Quaternion.Euler(30f, 0f, 0f);
-            cam.gameObject.AddComponent<PhysicsRaycaster>();
+            cam.gameObject.AddComponent<Physics2DRaycaster>();
             SceneBuilderKit.AddEventSystem();
             var loader = new GameObject("SceneLoader").AddComponent<SceneLoader>();
 
-            // Cave (#51) and far forest: plain sprites far behind the ground, back to front.
-            AddBackdrop("CaveLayer1Void", new Vector3(0f, 5f, 34f), -8);
-            AddBackdrop("CaveLayer2Fog", new Vector3(0f, 5f, 33f), -7);
-            AddBackdrop("CaveLayer3BackPillars", new Vector3(0f, 5f, 32f), -6);
-            AddBackdrop("CaveLayer4FrontPillars", new Vector3(0f, 5f, 31f), -5);
-            AddBackdrop("CampForestFar", new Vector3(0f, 5f, 29f), -1);
+            // Cave (#51): four full-screen layers, back to front.
+            var cave = new GameObject("Cave").transform;
+            AddBackdrop(cave, "CaveLayer1Void", -8);
+            AddBackdrop(cave, "CaveLayer2Fog", -7);
+            AddBackdrop(cave, "CaveLayer3BackPillars", -6);
+            AddBackdrop(cave, "CaveLayer4FrontPillars", -5);
 
-            // Ground lies flat; +X rotation puts the picture's top edge farther from the camera.
+            // Crystals on the cave walls and pillars, out of phase, each lighting the rock around it (#51).
+            var crystals = new GameObject("Crystals").transform;
+            AddCrystal(crystals, "WallCrystal", new Vector2(-7.0f, 3.6f), false, Cyan, 0f);
+            AddCrystal(crystals, "WallCrystal2", new Vector2(-3.5f, 4.3f), false, Violet, 0.17f);
+            AddCrystal(crystals, "WallCrystal3", new Vector2(2.5f, 4.4f), false, Cyan, 0.33f);
+            AddCrystal(crystals, "WallCrystal4", new Vector2(6.8f, 3.7f), true, Violet, 0.5f);
+            AddCrystal(crystals, "WallCrystal4", new Vector2(-9.2f, 0.4f), false, Cyan, 0.67f);
+            AddCrystal(crystals, "WallCrystal2", new Vector2(9.2f, -0.3f), true, Violet, 0.83f);
+
+            // Ground: a worn patch of the cave's own floor, fading into the backdrop at its edges.
             var ground = new GameObject("Ground").transform;
-            ground.rotation = Quaternion.Euler(60f, 0f, 0f);
             var floor = new GameObject("Floor");
             floor.transform.SetParent(ground, false);
-            floor.transform.localScale = Vector3.one * 2f;
+            floor.transform.position = new Vector3(0f, -ViewHalfHeight, 0f);
             var floorRenderer = floor.AddComponent<SpriteRenderer>();
-            floorRenderer.sprite = Load("CampBackground");
+            floorRenderer.sprite = LoadFeet("CampCaveFloor");
             floorRenderer.sortingOrder = 0;
 
-            AddProp(ground, "Campfire", 0f, 0f);
-            AddProp(ground, "Lantern", -2.5f, 0.8f);
-            AddProp(ground, "Lantern", 2.5f, 0.8f);
-            AddProp(ground, "Banner", -6.5f, 0.5f);
-            AddProp(ground, "Banner", 6.5f, 0.5f);
-            AddProp(ground, "Rock", -6f, -3f);
+            var props = new GameObject("Props").transform;
+            props.SetParent(ground, false);
+            AddProp(props, "Campfire", CampLayout.FireX, CampLayout.FireY);
+            AddProp(props, "Lantern", -2.2f, -2.3f);
+            AddProp(props, "Lantern", 2.2f, -2.3f);
+            AddProp(props, "Banner", -7.0f, -2.6f);
+            AddProp(props, "Banner", 7.0f, -2.6f);
+            AddProp(props, "Rock", -6.3f, -4.7f);
+            AddProp(props, "Rock", 6.2f, -3.9f);
+            AddProp(props, "Rock", -0.6f, -5.3f);
 
-            AddSection(ground, "Blacksmith", -5f, 1.8f, CampSection.Blacksmith);
-            AddSection(ground, "Storage", 5f, 1.8f, CampSection.Storage);
-            AddSection(ground, "Kitchen", -1.5f, -2.2f, CampSection.Kitchen);
-            AddSection(ground, "Barracks", 2.5f, -2.2f, CampSection.Barracks);
+            AddSection(props, "Blacksmith", CampSection.Blacksmith);
+            AddSection(props, "Storage", CampSection.Storage);
+            AddSection(props, "Kitchen", CampSection.Kitchen);
+            AddSection(props, "Barracks", CampSection.Barracks);
 
-            AddProp(ground, "PineTree", -7f, -1f);
-            AddProp(ground, "PineTree", -3.5f, -3f);
-            AddProp(ground, "PineTree", 7f, 3f);
-            AddProp(ground, "OakTree", 7f, -1.5f);
-            AddProp(ground, "OakTree", 3f, -3f);
-            AddProp(ground, "OakTree", -7f, 3f);
-            AddProp(ground, "Bush", -3f, -2.5f);
-            AddProp(ground, "Bush", 2.5f, -3f);
-
-            // Crystals on the cave walls: same layout as the flat camp, scaled like the backdrops
-            // (scale 2 there, 4 here), between the cave and the far forest.
-            var crystals = new GameObject("Crystals").transform;
-            crystals.position = new Vector3(0f, 5f, 30.5f);
-            crystals.localScale = Vector3.one * 2f;
-            var cyan = new Color(0.2f, 0.9f, 1f);
-            var violet = new Color(0.7f, 0.4f, 1f);
-            AddCrystal(crystals, "WallCrystal", new Vector2(-6.5f, 4.0f), false, cyan, 0f);
-            AddCrystal(crystals, "WallCrystal2", new Vector2(-1.5f, 4.2f), false, violet, 0.17f);
-            AddCrystal(crystals, "WallCrystal3", new Vector2(3.0f, 4.1f), false, cyan, 0.33f);
-            AddCrystal(crystals, "WallCrystal4", new Vector2(-8.4f, 0.8f), false, cyan, 0.5f);
-            AddCrystal(crystals, "WallCrystal4", new Vector2(8.4f, 0.9f), true, violet, 0.67f);
-            AddCrystal(crystals, "WallCrystal2", new Vector2(8.2f, -3.6f), false, violet, 0.83f);
+            // Light: the cave is dim and cool; the campfire and lanterns throw warm pools.
+            var lights = new GameObject("Lights").transform;
+            AddLight(lights, "CaveLight", Light2D.LightType.Global, Vector2.zero, CaveLight, 0.55f, 0f);
+            AddLight(lights, "FireLight", Light2D.LightType.Point,
+                     new Vector2(CampLayout.FireX, CampLayout.FireY + 0.4f), FireLight, 1.3f, 6f);
+            AddLight(lights, "LanternLight", Light2D.LightType.Point, new Vector2(-2.2f, -1.6f), LanternLight, 0.7f, 2.2f);
+            AddLight(lights, "LanternLight", Light2D.LightType.Point, new Vector2(2.2f, -1.6f), LanternLight, 0.7f, 2.2f);
 
             BuildUi(loader);
+        }
+
+        private static void AddLight(Transform parent, string name, Light2D.LightType type, Vector2 position,
+                                     Color color, float intensity, float radius)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = position;
+            var light = go.AddComponent<Light2D>();
+            light.lightType = type;
+            light.color = color;
+            light.intensity = intensity;
+            if (type == Light2D.LightType.Point)
+            {
+                light.pointLightInnerRadius = radius * 0.15f;
+                light.pointLightOuterRadius = radius;
+                light.falloffIntensity = 0.7f;
+            }
         }
 
         private static void AddCrystal(Transform parent, string artName, Vector2 position, bool flipX, Color haloColor, float phase)
@@ -97,7 +143,6 @@ namespace Game.EditorTools.SceneBuilders
             var go = new GameObject(artName);
             go.transform.SetParent(parent, false);
             go.transform.localPosition = position;
-            go.transform.localScale = Vector3.one * 1.5f;
             var renderer = go.AddComponent<SpriteRenderer>();
             renderer.sprite = Load(artName);
             renderer.sortingOrder = -3;
@@ -105,20 +150,32 @@ namespace Game.EditorTools.SceneBuilders
 
             var haloGo = new GameObject("Halo");
             haloGo.transform.SetParent(go.transform, false);
-            haloGo.transform.localPosition = new Vector3(0f, 0.3f, 0f);
-            haloGo.transform.localScale = Vector3.one * 3f;
+            // The placeholder circle's pivot is its bottom: shift it down by half its height
+            // (1 unit x 1.3) so the glow is centred on the crystal.
+            haloGo.transform.localPosition = new Vector3(0f, -0.6f, 0f);
+            haloGo.transform.localScale = Vector3.one * 1.3f;
             var halo = haloGo.AddComponent<SpriteRenderer>();
             halo.sprite = AnimationBuilderKit.PlaceholderSprite(AnimationBuilderKit.PlaceholderShape.Circle);
-            halo.color = new Color(haloColor.r, haloColor.g, haloColor.b, 0.4f);
+            halo.color = new Color(haloColor.r, haloColor.g, haloColor.b, 0.2f);
             halo.sortingOrder = -4;
 
+            var glow = new GameObject("Light");
+            glow.transform.SetParent(go.transform, false);
+            var light = glow.AddComponent<Light2D>();
+            light.lightType = Light2D.LightType.Point;
+            light.color = haloColor;
+            light.intensity = 1.2f;
+            light.pointLightInnerRadius = 0.3f;
+            light.pointLightOuterRadius = 3.2f;
+            light.falloffIntensity = 0.7f;
+
             var pulse = go.AddComponent<GlowPulseBehaviour>();
-            var so = new UnityEditor.SerializedObject(pulse);
+            var so = new SerializedObject(pulse);
             so.FindProperty("_halo").objectReferenceValue = halo;
             so.FindProperty("_phase").floatValue = phase;
             so.FindProperty("_period").floatValue = 3f;
-            so.FindProperty("_min").floatValue = 0.15f;
-            so.FindProperty("_max").floatValue = 0.6f;
+            so.FindProperty("_min").floatValue = 0.08f;
+            so.FindProperty("_max").floatValue = 0.3f;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -132,57 +189,52 @@ namespace Game.EditorTools.SceneBuilders
             return AnimationBuilderKit.ImportStaticSprite(ArtFolder + name + ".aseprite", SpriteAlignment.BottomCenter);
         }
 
-        private static int OrderFor(float y)
-        {
-            return 10 + Mathf.RoundToInt(-y * 10f);
-        }
-
-        private static void AddBackdrop(string artName, Vector3 position, int order)
+        private static void AddBackdrop(Transform parent, string artName, int order)
         {
             var go = new GameObject(artName);
-            go.transform.position = position;
-            go.transform.localScale = Vector3.one * 4f;
+            go.transform.SetParent(parent, false);
             var renderer = go.AddComponent<SpriteRenderer>();
             renderer.sprite = Load(artName);
             renderer.sortingOrder = order;
         }
 
-        private static void AddProp(Transform ground, string artName, float x, float y)
+        /// <summary>A prop standing with its feet at (x, y).</summary>
+        private static void AddProp(Transform parent, string artName, float x, float y)
         {
             if (!CampLayout.Contains(x, y))
                 Debug.LogError("BaseCampBuilder: prop " + artName + " is outside the camp patch.");
             var go = new GameObject(artName);
-            go.transform.SetParent(ground, false);
-            go.transform.localPosition = new Vector3(x, y, 0f);
-            go.transform.localScale = Vector3.one * 1.5f;
-            go.AddComponent<Billboard>();
+            go.transform.SetParent(parent, false);
+            go.transform.position = new Vector3(x, y, 0f);
             var renderer = go.AddComponent<SpriteRenderer>();
             renderer.sprite = LoadFeet(artName);
-            renderer.sortingOrder = OrderFor(y);
+            renderer.sortingOrder = PropOrder;
+            renderer.spriteSortPoint = SpriteSortPoint.Pivot;
         }
 
-        private static void AddSection(Transform parent, string name, float x, float y, CampSection section)
+        private static void AddSection(Transform parent, string name, CampSection section)
         {
+            var (x, y) = CampLayout.SectionPosition(section);
             if (!CampLayout.Contains(x, y, CampLayout.SectionHalfWidth, CampLayout.SectionHalfDepth))
                 Debug.LogError("BaseCampBuilder: section " + name + " is outside the camp patch.");
 
             var sprite = LoadFeet(name);
             var root = new GameObject(name);
             root.transform.SetParent(parent, false);
-            root.transform.localPosition = new Vector3(x, y, 0f);
-            root.transform.localScale = Vector3.one * 1.6f;
-            root.AddComponent<Billboard>();
+            root.transform.position = new Vector3(x, y, 0f);
+            // One sorting unit at the section's feet, so the outline stays right behind the building.
+            var group = root.AddComponent<SortingGroup>();
+            group.sortingOrder = PropOrder;
 
-            var box = root.AddComponent<BoxCollider>();
-            box.size = new Vector3(sprite.bounds.size.x, sprite.bounds.size.y, 0.2f);
-            box.center = new Vector3(0f, sprite.bounds.size.y / 2f, 0f);
+            var box = root.AddComponent<BoxCollider2D>();
+            box.size = sprite.bounds.size;
+            box.offset = new Vector2(0f, sprite.bounds.size.y / 2f);
 
-            var order = OrderFor(y);
             var visual = new GameObject("Visual");
             visual.transform.SetParent(root.transform, false);
             var visualRenderer = visual.AddComponent<SpriteRenderer>();
             visualRenderer.sprite = sprite;
-            visualRenderer.sortingOrder = order;
+            visualRenderer.sortingOrder = 1;
 
             var outline = new GameObject("Outline");
             outline.transform.SetParent(root.transform, false);
@@ -190,11 +242,11 @@ namespace Game.EditorTools.SceneBuilders
             var outlineRenderer = outline.AddComponent<SpriteRenderer>();
             outlineRenderer.sprite = sprite;
             outlineRenderer.color = new Color(1f, 0.95f, 0.6f);
-            outlineRenderer.sortingOrder = order - 1;
+            outlineRenderer.sortingOrder = 0;
             outline.SetActive(false);
 
             var hover = root.AddComponent<SectionHover>();
-            var serialized = new UnityEditor.SerializedObject(hover);
+            var serialized = new SerializedObject(hover);
             serialized.FindProperty("_section").enumValueIndex = (int)section;
             serialized.FindProperty("_outline").objectReferenceValue = outline;
             serialized.ApplyModifiedPropertiesWithoutUndo();
