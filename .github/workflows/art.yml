@@ -106,9 +106,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          if git -c http.extraheader="$auth" ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+          # The header is scoped to github.com: Git LFS sends the art to a signed storage URL, and
+          # a GitHub token in that request makes the upload fail with "LFS: Not Implemented".
+          if git -c http.https://github.com/.extraheader="$auth" ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
             # Earlier rounds: keep their generators (Claude improves them) and bring in the latest main.
-            git -c http.extraheader="$auth" fetch -q origin "$BRANCH"
+            git -c http.https://github.com/.extraheader="$auth" fetch -q origin "$BRANCH"
             git checkout -q -B "$BRANCH" FETCH_HEAD
             git merge -q --no-edit origin/main || { git merge --abort; echo "::error::$BRANCH conflicts with main"; exit 1; }
           else
@@ -150,7 +152,8 @@ jobs:
             Pick the style per asset: characters, enemies, props, UI and tiles use `world`; ability
             effects, pickups' glow and environment atmosphere (fireflies, magic, weather) use `effects`.
             Use only that style's palette colors and follow its rules (world: outline in bark,
-            4-5 colors; effects: no outline, more frames, glow and sparkle). Mention the chosen style
+            8 colors, 10 per background layer; two shade steps, small gradients; effects: no outline,
+            8-16 frames, up to 16 colors, glow and sparkle). Mention the chosen style
             in each asset's notes. Run python3 scripts/pixelart.py style if you edited style.json.
 
             For each asset:
@@ -201,7 +204,7 @@ jobs:
         run: |
           git commit -q -m "#$ISSUE: generated art, round $ROUND" || echo "No changes in this round."
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          git -c http.extraheader="$auth" push -q origin "HEAD:refs/heads/$BRANCH"
+          git -c http.https://github.com/.extraheader="$auth" push -q origin "HEAD:refs/heads/$BRANCH"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Post the art for review

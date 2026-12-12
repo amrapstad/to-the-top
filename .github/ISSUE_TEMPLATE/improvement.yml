@@ -1,0 +1,63 @@
+name: Improvement
+description: Something in the game works, but should be better or different. Claude writes a change spec for you to approve.
+title: "Improvement: "
+labels: ["idea", "product", "improvement"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        For changing a feature that's **already in the game** and works as built: how it looks,
+        feels, plays or is balanced. Something broken? Use **Bug report**. Something new? Use **Idea**.
+  - type: input
+    id: feature
+    attributes:
+      label: Which feature?
+      description: >-
+        The issue that built it, e.g. #18 (type # to search; closed `product` issues and the patch
+        notes list them). Several are fine. Write "not sure" if you don't know.
+      placeholder: "#18"
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How is it now?
+      description: What the player sees or does today.
+      placeholder: The jump goes about 2 tiles high and feels floaty.
+    validations:
+      required: true
+  - type: textarea
+    id: wanted
+    attributes:
+      label: How should it be?
+      description: What should change. Numbers help if you have them.
+      placeholder: Jump about 3 tiles high and fall faster, so it feels snappy.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why (optional)
+      description: What's wrong with how it is now, or what this makes better.
+  - type: dropdown
+    id: visuals
+    attributes:
+      label: Visuals
+      description: >-
+        Only matters if the change touches how things look. The spec lists every element that
+        changes and its source, so you can change any of them before approving.
+      options:
+        - Keep the current look (decide for me where something new is needed)
+        - Built-in only (Unity UI, shapes, colors, particles; no art files)
+        - I'm attaching art (below), built-in for the rest
+        - Generate art (Claude draws it and you review it before any code is written)
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: art
+    attributes:
+      label: Art (optional)
+      description: >-
+        Drag a .zip with your .aseprite files here (zip them first). One tag per animation. A file
+        with the same name as one in Assets/Art replaces it.

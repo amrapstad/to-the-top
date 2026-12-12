@@ -101,7 +101,7 @@ jobs:
             an **Art** section to the spec, before Technical approach: for each file, where it will
             be stored, as Assets/Art/<Category>/<Name>.aseprite with Category one of Characters,
             Enemies, Pickups, Effects, Props, UI and Name in PascalCase (check with Glob whether that
-            path exists already: then it replaces the old art), its size in units (16 px = 1 unit) and
+            path exists already: then it replaces the old art), its size in units (32 px = 1 unit) and
             its tags, and whether the tags cover the animations the idea needs. Name missing tags and
             any ERROR lines under Open questions, with what the owner should change in the file.
 
@@ -120,8 +120,8 @@ jobs:
             "How" says colors, sizes in units and which animations, in a few words.
             **Art to generate:** only when there are Generate rows. Put the line <!-- generate-art -->
             first, then one brief per asset: `Assets/Art/<Category>/<Name>.aseprite` (check with Glob that
-            it doesn't exist yet), size in px (16 px = 1 unit; small enemies and pickups 16x16 to 16x24,
-            characters 16x32 to 24x32, effects 16x16 to 32x32), tags as "name: N frames, loops|once" (one
+            it doesn't exist yet), size in px (32 px = 1 unit; small enemies and pickups 32x32 to 32x48,
+            characters 32x64 to 48x64, effects 32x32 to 64x64), tags as "name: N frames, loops|once" (one
             per animation the feature uses; "still" for a single image), and the look in 1-2 sentences
             (shape, colors from art-src/style.json, mood). Leave this section out otherwise, and never
             write the generate-art marker anywhere else.
@@ -187,6 +187,36 @@ jobs:
             **Size:** usually S. If the fix turns out big, say why.
             **Open questions:** only what blocks (e.g. the report can't be matched to the code: ask for
             the missing detail); suggest a default answer for each.
+
+            AN IMPROVEMENT (the issue has the label `improvement`, from the Improvement form) changes a
+            feature that already works as built. It gets a CHANGE spec instead of the format above.
+            First find out what was promised and built, as for a bug: for every issue under "Which
+            feature?" (and any #N in the issue) read its latest spec and plan comments, its merged PR
+            and .agent/notes/issue-N.md ("not sure": find the feature from the code and closed issues).
+            Read the code and the EditMode tests that cover it. The Visuals choice works as for an idea,
+            but "Keep the current look" means: what exists stays as it is, and anything new looks like
+            its neighbours (built-in, or a placeholder where drawn art is missing). Write spec.md:
+
+            <!-- refined-spec -->
+            ## Change spec for #${{ env.ISSUE }}
+            **Improves:** #N (title), built in PR #M. One line per feature involved.
+            **Now / after:** a short table | Aspect | Now | After |, with the real values from the code
+            (e.g. jump height 2.1 units -> 3 units) and where each lives (file, field or constant).
+            **Scope:** what changes, and explicitly what stays as it is.
+            **Acceptance criteria:** numbered and testable. Quote each acceptance criterion of the
+            original spec that this change replaces, with its new wording; the others must still hold.
+            **Tests to update:** every existing test that expects the old behaviour: file, test name,
+            old expected value -> new one. "none" if no test covers it. Plus the new test cases.
+            **Visuals:** only when something visible changes: the same table and Sources as an idea's
+            Visuals, one row per element that changes. Leave it out otherwise.
+            **Art to generate:** exactly as for an idea, only when there are Generate rows. A brief may
+            name an existing file under Assets/Art to redraw: say so, it replaces that file.
+            **Technical approach:** 2-6 bullets. Change what's there; no rewrites or refactors the
+            change doesn't need.
+            **Manual Unity work:** steps in the Editor, or "none".
+            **Size:** S / M / L. A change of Size L gets a split, exactly as for an idea.
+            **Open questions:** only what truly blocks; suggest a default answer for each (e.g. an exact
+            number when the owner wrote "a bit faster").
 
             Keep it under 500 words.
 

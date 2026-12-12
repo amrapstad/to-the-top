@@ -8,6 +8,7 @@ namespace Game.Core
         public const string MainMenu = "MainMenu";
         public const string RunSelect = "RunSelect";
         public const string Game = "Game";
+        public const string BaseCamp = "BaseCamp";
         public const string Leaderboard = "Leaderboard";
     }
 }
