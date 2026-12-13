@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Game.Core;
 using Game.EditorTools.AssetBuilding;
 using Game.EditorTools.SceneBuilding;
@@ -167,10 +168,18 @@ namespace Game.EditorTools.SceneBuilders
         {
             var forest = new GameObject("Forest");
             forest.transform.SetParent(ground, false);
+            var tierParents = new Dictionary<TreeTier, Transform>();
+            foreach (var tier in new[] { TreeTier.Deep, TreeTier.Far, TreeTier.Middle, TreeTier.Near })
+            {
+                var parent = new GameObject(tier.ToString()).transform;
+                parent.SetParent(forest.transform, false);
+                tierParents[tier] = parent;
+            }
+            var soft = LoadFx("FxSoft");
             foreach (var t in ForestLayout.Generate(ForestSeed))
             {
                 var go = new GameObject(TreeSprites[t.Variant]);
-                go.transform.SetParent(forest.transform, false);
+                go.transform.SetParent(tierParents[t.Tier], false);
                 go.transform.position = new Vector3(t.X, t.Y, 0f);
                 go.transform.localScale = new Vector3(t.Scale, t.Scale, 1f);
                 var renderer = go.AddComponent<SpriteRenderer>();
@@ -181,6 +190,10 @@ namespace Game.EditorTools.SceneBuilders
                 renderer.color = new Color(t.TintR, t.TintG, t.TintB);
                 if (t.Tier == TreeTier.Near)
                     AtmosphereKit.AddShadowCaster(go);
+                if (t.Tier == TreeTier.Middle)
+                    AtmosphereKit.AddGroundShadow(renderer, soft, 1.5f * t.Scale, 0.35f);
+                else if (t.Tier == TreeTier.Near)
+                    AtmosphereKit.AddGroundShadow(renderer, soft, 1.5f * t.Scale, 0.6f);
             }
         }
 
