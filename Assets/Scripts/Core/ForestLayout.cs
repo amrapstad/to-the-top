@@ -4,20 +4,24 @@ using System.Collections.Generic;
 namespace Game.Core
 {
     /// <summary>
-    /// Seeded placement of the cave forest around the camp. Trees are sampled in depth bands so the
-    /// full variant set always appears, and every candidate must clear the camp's exclusion zones.
+    /// Seeded placement of the cave forest as a back strip behind the camp (Y 0.8..3.2, never in front of
+    /// or between sections), with one tree design varied by scale, mirror and tint. Every candidate must
+    /// clear the camp's exclusion zones.
     /// </summary>
     public static class ForestLayout
     {
-        public const int VariantCount = 6;
+        public const int VariantCount = 3;
 
         public const float TreeHalfWidth = 0.6f;
         public const float TreeHalfDepth = 0.3f;
 
         public const float MinX = -9.4f;
         public const float MaxX = 9.4f;
-        public const float MinY = -5.2f;
+        public const float MinY = 0.8f;
         public const float MaxY = 3.2f;
+
+        public const float MinScale = 0.6f;
+        public const float MaxScale = 1.0f;
 
         public const float DetailTopY = 3.5f;
         public const float DetailHeight = 4.5f;
@@ -35,18 +39,18 @@ namespace Game.Core
             var placements = new List<TreePlacement>(count);
             for (int i = 0; i < count; i++)
             {
-                int band = i % 3;
-                int variant = band * 2 + (i / 3) % 2;
-                GetBandYRange(band, out float yMin, out float yMax);
+                int variant = i % VariantCount;
 
                 bool placed = false;
                 for (int tryCount = 0; tryCount < MaxTries; tryCount++)
                 {
                     float x = MinX + (MaxX - MinX) * (float)rng.NextDouble();
-                    float y = yMin + (yMax - yMin) * (float)rng.NextDouble();
+                    float y = MinY + (MaxY - MinY) * (float)rng.NextDouble();
                     if (IsClear(x, y))
                     {
-                        placements.Add(new TreePlacement(x, y, variant, DetailAt(y)));
+                        float detail = DetailAt(y);
+                        bool mirror = rng.Next(2) == 1;
+                        placements.Add(new TreePlacement(x, y, variant, ScaleAt(detail), mirror, detail));
                         placed = true;
                         break;
                     }
@@ -66,6 +70,12 @@ namespace Game.Core
         {
             float detail = (DetailTopY - y) / DetailHeight;
             return Math.Min(1f, Math.Max(0f, detail));
+        }
+
+        /// <summary>MinScale for Detail 0 (farthest), MaxScale for Detail 1 (nearest).</summary>
+        public static float ScaleAt(float detail)
+        {
+            return MinScale + (MaxScale - MinScale) * Math.Min(1f, Math.Max(0f, detail));
         }
 
         /// <summary>False when the tree's footprint overlaps a section, the fire, a lantern or a button.</summary>
@@ -108,16 +118,6 @@ namespace Game.Core
             }
 
             return true;
-        }
-
-        private static void GetBandYRange(int band, out float yMin, out float yMax)
-        {
-            switch (band)
-            {
-                case 0: yMin = 2.0f; yMax = 3.2f; break;
-                case 1: yMin = 0.8f; yMax = 1.7f; break;
-                default: yMin = MinY; yMax = 0.5f; break;
-            }
         }
 
         private static bool RectOverlapsRect(float cx, float cy, float hw, float hd, float minX, float maxX, float minY, float maxY)
