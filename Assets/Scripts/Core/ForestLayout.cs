@@ -4,78 +4,122 @@ using System.Collections.Generic;
 namespace Game.Core
 {
     /// <summary>
-    /// Seeded placement of the cave forest as a back strip behind the camp (Y 0.8..3.2, never in front of
-    /// or between sections), with one tree design varied by scale, mirror and tint. Every candidate must
-    /// clear the camp's exclusion zones.
+    /// Seeded placement of the cave forest: five swamp tree designs in four depth tiers behind the camp
+    /// floor (Deep 24, Far 20, Middle 11, Near 4). Sizes, feet heights, orders and tints come from
+    /// ForestTiers (.agent/guides/layering.md section 2); every candidate for a back tier must clear the
+    /// camp's exclusion zones.
     /// </summary>
     public static class ForestLayout
     {
-        public const int VariantCount = 3;
+        public const int VariantCount = 5;
+
+        /// <summary>The tall, thin SwampTreeTall art (2.5 units): the 1-in-5 trees of a back tier.</summary>
+        public const int TallVariant = 3;
+        /// <summary>The short, stout SwampTreeShort art (1.5 units).</summary>
+        public const int ShortVariant = 4;
 
         public const float TreeHalfWidth = 0.6f;
         public const float TreeHalfDepth = 0.3f;
 
-        public const float MinX = -9.4f;
-        public const float MaxX = 9.4f;
-        public const float MinY = 0.8f;
-        public const float MaxY = 3.2f;
+        private static readonly TreeTier[] DepthTiers = { TreeTier.Deep, TreeTier.Far, TreeTier.Middle };
 
-        public const float MinScale = 0.6f;
-        public const float MaxScale = 1.0f;
-
-        public const float DetailTopY = 3.5f;
-        public const float DetailHeight = 4.5f;
-
-        private const int MaxTries = 1000;
-
-        public static IReadOnlyList<TreePlacement> Generate(int seed, int count)
+        /// <summary>59 trees, ordered Deep, Far, Middle, Near. The same seed always gives the same list.</summary>
+        public static IReadOnlyList<TreePlacement> Generate(int seed)
         {
-            if (count < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(count), count, "count must be >= 0");
-            }
-
             var rng = new Random(seed);
-            var placements = new List<TreePlacement>(count);
-            for (int i = 0; i < count; i++)
-            {
-                int variant = i % VariantCount;
+            var placements = new List<TreePlacement>(ForestTiers.TotalCount);
+            foreach (var tier in DepthTiers)
+                placements.AddRange(GenerateTier(tier, rng));
+            placements.AddRange(GenerateNear());
+            return placements;
+        }
 
-                bool placed = false;
-                for (int tryCount = 0; tryCount < MaxTries; tryCount++)
+        /// <summary>Height in units of one unit of art for a variant: the base designs are 2.0, the tall
+        /// one 2.5 and the short one 1.5. A tree's shown height is ArtHeight(Variant) * Scale.</summary>
+        public static float ArtHeight(int variant)
+        {
+            switch (variant)
+            {
+                case 0:
+                case 1:
+                case 2:
+                    return 2.0f;
+                case TallVariant:
+                    return 2.5f;
+                case ShortVariant:
+                    return 1.5f;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(variant), variant, "unknown tree variant");
+            }
+        }
+
+        /// <summary>One back tier: even x with seeded jitter, 1-in-5 tall trees, and neighbours that always
+        /// differ by more than 15 % in shown height because big and small designs alternate.</summary>
+        private static List<TreePlacement> GenerateTier(TreeTier tier, Random rng)
+        {
+            var spec = ForestTiers.Get(tier);
+            int n = spec.Count;
+            float spacing = (ForestTiers.MaxX - ForestTiers.MinX) / (n - 1);
+            var trees = new List<TreePlacement>(n);
+            int k = 0; // non-tall trees so far: big (base art) and small (Short) alternate
+            for (int i = 0; i < n; i++)
+            {
+                float u1 = (float)rng.NextDouble();
+                float u2 = (float)rng.NextDouble();
+                rng.Next(2); // the mirror draw, kept in the same fixed order for every tree
+
+                float x = ForestTiers.MinX + i * spacing + (u1 * 2f - 1f) * 0.1f * spacing;
+                x = Math.Min(ForestTiers.MaxX, Math.Max(ForestTiers.MinX, x));
+
+                int variant;
+                float scale;
+                if (i % 5 == 2)
                 {
-                    float x = MinX + (MaxX - MinX) * (float)rng.NextDouble();
-                    float y = MinY + (MaxY - MinY) * (float)rng.NextDouble();
-                    if (IsClear(x, y))
+                    variant = TallVariant;
+                    scale = spec.TallScale;
+                }
+                else if (k % 2 == 0)
+                {
+                    variant = (k / 2) % 3;
+                    scale = spec.MinScale + (spec.MaxScale - spec.MinScale) * (0.75f + 0.25f * u2);
+                    k++;
+                }
+                else
+                {
+                    variant = ShortVariant;
+                    scale = spec.MinScale + (spec.MaxScale - spec.MinScale) * (0.25f * u2);
+                    k++;
+                }
+
+                bool mirror = i == 0 ? false : i == 1 ? true : rng.Next(2) == 1;
+                float y = spec.MaxY;
+                for (int tries = 0; tries < 20; tries++)
+                {
+                    float candidate = spec.MinY + (spec.MaxY - spec.MinY) * (float)rng.NextDouble();
+                    if (IsClear(x, candidate))
                     {
-                        float detail = DetailAt(y);
-                        bool mirror = rng.Next(2) == 1;
-                        placements.Add(new TreePlacement(x, y, variant, ScaleAt(detail), mirror, detail));
-                        placed = true;
+                        y = candidate;
                         break;
                     }
                 }
 
-                if (!placed)
-                {
-                    throw new InvalidOperationException("no room for tree");
-                }
+                trees.Add(new TreePlacement(x, y, variant, scale, mirror, tier,
+                    spec.Order, spec.TintR, spec.TintG, spec.TintB));
             }
-
-            return placements;
+            return trees;
         }
 
-        /// <summary>0 for the farthest trees (Y = DetailTopY), 1 for the nearest (Y = DetailTopY - DetailHeight).</summary>
-        public static float DetailAt(float y)
+        /// <summary>Four floor-tier trees at their fixed spots, at scale 1, Y-sorted at SortingOrders.Props.</summary>
+        private static List<TreePlacement> GenerateNear()
         {
-            float detail = (DetailTopY - y) / DetailHeight;
-            return Math.Min(1f, Math.Max(0f, detail));
-        }
-
-        /// <summary>MinScale for Detail 0 (farthest), MaxScale for Detail 1 (nearest).</summary>
-        public static float ScaleAt(float detail)
-        {
-            return MinScale + (MaxScale - MinScale) * Math.Min(1f, Math.Max(0f, detail));
+            var spec = ForestTiers.Get(TreeTier.Near);
+            var trees = new List<TreePlacement>(ForestTiers.NearX.Length);
+            for (int i = 0; i < ForestTiers.NearX.Length; i++)
+            {
+                trees.Add(new TreePlacement(ForestTiers.NearX[i], ForestTiers.NearY[i], ForestTiers.NearVariant[i],
+                    1f, ForestTiers.NearMirror[i], TreeTier.Near, spec.Order, spec.TintR, spec.TintG, spec.TintB));
+            }
+            return trees;
         }
 
         /// <summary>False when the tree's footprint overlaps a section, the fire, a lantern or a button.</summary>
