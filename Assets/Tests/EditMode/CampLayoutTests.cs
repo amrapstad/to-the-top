@@ -106,6 +106,26 @@ namespace Game.Tests.EditMode
         }
 
         [Test]
+        public void Lanterns_StandOnThePatch()
+        {
+            Assert.IsTrue(CampLayout.Contains(CampLayout.LanternLeftX, CampLayout.LanternY));
+            Assert.IsTrue(CampLayout.Contains(CampLayout.LanternRightX, CampLayout.LanternY));
+        }
+
+        [Test]
+        public void Lanterns_AreMirrored()
+        {
+            Assert.AreEqual(CampLayout.LanternLeftX, -CampLayout.LanternRightX);
+        }
+
+        [Test]
+        public void FireAndLanternRadii()
+        {
+            Assert.AreEqual(1.0f, CampLayout.FireRadius);
+            Assert.AreEqual(0.5f, CampLayout.LanternRadius);
+        }
+
+        [Test]
         public void SectionPosition_ClimbTower_Throws()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => CampLayout.SectionPosition(CampSection.ClimbTower));

@@ -19,6 +19,12 @@ namespace Game.Core
 
         public const float FireX = 0f;
         public const float FireY = -3.40625f;
+        public const float FireRadius = 1.0f;
+
+        public const float LanternY = -2.3f;
+        public const float LanternLeftX = -2.2f;
+        public const float LanternRightX = 2.2f;
+        public const float LanternRadius = 0.5f;
 
         public static bool Contains(float x, float y)
         {
