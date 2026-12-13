@@ -255,7 +255,7 @@ namespace Game.EditorTools.SceneBuilders
         }
 
         /// <summary>Fire embers, spark bursts and smoke; dust in the light; low mist; spores near the
-        /// cave glows; water dripping from stalactites.</summary>
+        /// cave glows; water dripping from stalactites; forest smoke bands and magic wisps.</summary>
         private static void BuildEffects()
         {
             var fx = new GameObject("Effects").transform;
@@ -334,6 +334,16 @@ namespace Game.EditorTools.SceneBuilders
 
             foreach (var (tip, floorY) in Drips)
                 AddDrip(fx, pixel, tip, floorY);
+
+            // Forest atmosphere (presets only): lit smoke veils the deep and middle trees,
+            // unlit teal/violet/green wisps drift across the back and at both sides.
+            var smokeSprite = LoadFx("FxSmoke");
+            var softSprite = LoadFx("FxSoft");
+            AtmosphereKit.SmokeBand(fx, "DeepSmoke", -0.05f, SortingOrders.DeepSmoke, smokeSprite, new Color(0.5f, 0.55f, 0.85f), 0.22f);
+            AtmosphereKit.SmokeBand(fx, "MiddleSmoke", -1.1f, SortingOrders.MiddleSmoke, smokeSprite, new Color(0.55f, 0.6f, 0.85f), 0.2f);
+            AtmosphereKit.Wisps(fx, "BackWisps", new Vector2(0f, 0.2f), new Vector2(19f, 2.4f), 28, SortingOrders.BackWisps, softSprite);
+            AtmosphereKit.Wisps(fx, "SideWispsLeft", new Vector2(-8.7f, -1.6f), new Vector2(2.4f, 2.6f), 5, SortingOrders.SideWisps, softSprite, 5, 9);
+            AtmosphereKit.Wisps(fx, "SideWispsRight", new Vector2(8.7f, -1.6f), new Vector2(2.4f, 2.6f), 5, SortingOrders.SideWisps, softSprite, 5, 9);
         }
 
         /// <summary>A drop now and then from a stalactite tip, with a tiny splash where it lands.</summary>

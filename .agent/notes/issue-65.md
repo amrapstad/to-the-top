@@ -17,3 +17,10 @@
 - BaseCampBuilder.BuildForest: added Deep/Far/Middle/Near child objects under Forest (scale 1, position 0) and parent each tree by t.Tier, so the hierarchy is readable and tiers can be toggled; world positions are unchanged because the parents sit at the origin.
 - Ground shadows via AtmosphereKit.AddGroundShadow(FxSoft, 1.5 * t.Scale): alpha 0.35 on Middle, 0.6 on Near, none on Deep/Far (layering.md section 3). The shadow lands in the tier parent with the tree's sorting order; no ShadowCaster2D on it, and casters stay on Near trees only. Orders come from t.Order (SortingOrders), no loose numbers.
 - Not run here (no Unity); BaseCamp already exists, so the change applies after Tools > Rebuild Scene > BaseCamp.
+
+## Subtask 4: BaseCamp builder: smoke bands and magic wisps
+(Builder subtask: done by Claude Code directly.)
+
+## Subtask 4 (smoke bands, wisps)
+- Added DeepSmoke/MiddleSmoke bands and BackWisps/SideWisps (left, right) at the end of BuildEffects, using only the AtmosphereKit presets and SortingOrders constants; existing effects untouched.
+- Budget: 354 existing + 2x54 smoke + 28 + 2x5 wisps = about 500 maxParticles, under the 600 cap. Sprites loaded once and shared. Not run in Unity (cannot here).
