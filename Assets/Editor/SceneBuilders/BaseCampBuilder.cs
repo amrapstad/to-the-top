@@ -82,7 +82,15 @@ namespace Game.EditorTools.SceneBuilders
         private static readonly Color GlowViolet = new Color(0.58f, 0.42f, 0.95f);
 
         // Lantern lamps hang about 0.7 units above the lantern's feet.
-        private static readonly Vector2[] Lanterns = { new Vector2(-2.2f, -2.3f), new Vector2(2.2f, -2.3f) };
+        private static readonly Vector2[] Lanterns =
+        {
+            new Vector2(CampLayout.LanternLeftX, CampLayout.LanternY),
+            new Vector2(CampLayout.LanternRightX, CampLayout.LanternY)
+        };
+
+        private const int ForestSeed = 7;
+        private const int ForestCount = 40;
+        private static readonly Color ForestDark = new Color(0.18f, 0.22f, 0.3f);
 
         // Faint cold glows deep in the cave, between the pillars: (position, colour, pulse phase).
         private static readonly (Vector2 pos, bool teal, float phase)[] CaveGlows =
@@ -143,12 +151,32 @@ namespace Game.EditorTools.SceneBuilders
             AddSection(props, "Kitchen", CampSection.Kitchen);
             AddSection(props, "Barracks", CampSection.Barracks);
 
+            BuildForest(ground);
             BuildLights();
             BuildEffects();
             AtmosphereKit.AddPostProcessing(cam, VolumePath, bloom: 0.9f, vignette: 0.28f,
                                             shadowTint: new Color(0.35f, 0.4f, 0.75f),
                                             highlightTint: new Color(1f, 0.72f, 0.45f));
             BuildUi(loader);
+        }
+
+        /// <summary>A dense forest of tree sprites around the camp; far trees (low Detail) are tinted darker.</summary>
+        private static void BuildForest(Transform ground)
+        {
+            var forest = new GameObject("Forest");
+            forest.transform.SetParent(ground, false);
+            foreach (var t in ForestLayout.Generate(ForestSeed, ForestCount))
+            {
+                var go = new GameObject("CaveTree" + t.Variant);
+                go.transform.SetParent(forest.transform, false);
+                go.transform.position = new Vector3(t.X, t.Y, 0f);
+                var renderer = go.AddComponent<SpriteRenderer>();
+                renderer.sprite = LoadFeet("CaveTree" + t.Variant);
+                renderer.sortingOrder = PropOrder;
+                renderer.spriteSortPoint = SpriteSortPoint.Pivot;
+                renderer.color = Color.Lerp(ForestDark, Color.white, t.Detail);
+                AtmosphereKit.AddShadowCaster(go);
+            }
         }
 
         /// <summary>The cave is eerie dark but never black; the campfire is the main light and with

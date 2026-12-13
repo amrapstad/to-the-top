@@ -26,3 +26,8 @@
 - The exclusion geometry is duplicated on purpose in `ForestLayoutTests` (independent helpers) so the
   tests do not just re-run `IsClear`; a bug in the production geometry cannot hide behind itself.
 - No C# compiler in this environment, so nothing was compiled here; Unity runs the tests.
+
+## Subtask 3: BaseCampBuilder: plant the forest
+(Builder subtask: done by Claude Code directly.)
+
+- Subtask 3: BaseCampBuilder.BuildForest places ForestLayout.Generate(7, 40) trees as bottom-pivot sprites (order PropOrder, tint Lerp(ForestDark, white, Detail), shadow caster after the SpriteRenderer) under Ground/Forest. Lanterns now read CampLayout constants so builder and layout cannot drift. No colliders, so hover/click are untouched.
