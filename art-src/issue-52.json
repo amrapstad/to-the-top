@@ -1,0 +1,59 @@
+{
+ "issue": 52,
+ "assets": [
+  {
+   "name": "CaveTree0",
+   "path": "Assets/Art/Props/CaveTree0.aseprite",
+   "generator": "art-src/generators/CaveTree0.py",
+   "width": 48,
+   "height": 80,
+   "tags": [],
+   "notes": "World style, cave-forest palette: a far, narrow pine of six stacked bough tiers with ragged, drooping skirts. It is flat dark teal with night only under each tier (2 colours, no highlight), so it reads as a distant silhouette. Thick 2 px bark outline; the short night trunk stands centred on the bottom row."
+  },
+  {
+   "name": "CaveTree1",
+   "path": "Assets/Art/Props/CaveTree1.aseprite",
+   "generator": "art-src/generators/CaveTree1.py",
+   "width": 56,
+   "height": 72,
+   "tags": [],
+   "notes": "World style, cave-forest palette: a far, round bush-tree made of eight lumpy clumps on a short forked trunk. It is flat and dark: mostly pine, with only the upper-left cap of each clump in moss (2 colours). Thick 2 px bark outline; the trunk stands centred on the bottom row."
+  },
+  {
+   "name": "CaveTree2",
+   "path": "Assets/Art/Props/CaveTree2.aseprite",
+   "generator": "art-src/generators/CaveTree2.py",
+   "width": 64,
+   "height": 112,
+   "tags": [],
+   "notes": "World style, cave-forest palette: a mid-distance pine of seven simple drooping bough tiers with upturned tips. The foliage has two tones: green on the lit upper-left of each bough, teal for the rest. It has a short rust trunk with a clay lit edge and a thick 2 px bark outline. It is a step more detailed than CaveTree0 but still simple."
+  },
+  {
+   "name": "CaveTree3",
+   "path": "Assets/Art/Props/CaveTree3.aseprite",
+   "generator": "art-src/generators/CaveTree3.py",
+   "width": 80,
+   "height": 104,
+   "tags": [],
+   "notes": "World style, cave-forest palette: a mid-distance oak. Its broad crown of overlapping leaf clumps has two tones: moss lit on the upper-left, pine in the shade below. The thick rust trunk (clay lit edge, bark shaded edge, a few furrows) forks into the crown above a flared root base. Thick 2 px bark outline, standing centred on the bottom row."
+  },
+  {
+   "name": "CaveTree4",
+   "path": "Assets/Art/Props/CaveTree4.aseprite",
+   "generator": "art-src/generators/CaveTree4.py",
+   "width": 80,
+   "height": 144,
+   "tags": [],
+   "notes": "World style, cave-forest palette: a near, tall pine of nine layered tiers. Each tier is a left and a right bough that grows from the trunk, sags and lifts at the tip, with ragged needle tufts. The boughs are shaded in bands: green with fern needle tips on top, teal in the middle, night underneath and on the right, and each tier casts a shadow on the one below. Between the tiers the rust trunk shows bark detail (clay lit edge, furrows, a knot) down to a root flare. Thick 2 px bark outline."
+  },
+  {
+   "name": "CaveTree5",
+   "path": "Assets/Art/Props/CaveTree5.aseprite",
+   "generator": "art-src/generators/CaveTree5.py",
+   "width": 112,
+   "height": 128,
+   "tags": [],
+   "notes": "World style, cave-forest palette: a near, gnarled oak. A twisted rust trunk with furrows and a hollow knot splits into crooked limbs. Ten separate leaf clusters sit at the limb ends with gaps between them, shaded fern, moss, pine and night from the lit upper-left, with leaf flecks. Four roots claw out along the bottom row. Thick 2 px bark outline; 7 colours plus the outline."
+  }
+ ]
+}
