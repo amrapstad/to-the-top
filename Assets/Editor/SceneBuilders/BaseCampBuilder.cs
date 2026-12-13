@@ -89,7 +89,7 @@ namespace Game.EditorTools.SceneBuilders
         };
 
         private const int ForestSeed = 7;
-        private const int ForestCount = 40;
+        private const int ForestCount = 28;
         private static readonly Color ForestDark = new Color(0.18f, 0.22f, 0.3f);
 
         // Faint cold glows deep in the cave, between the pillars: (position, colour, pulse phase).
@@ -160,18 +160,21 @@ namespace Game.EditorTools.SceneBuilders
             BuildUi(loader);
         }
 
-        /// <summary>A dense forest of tree sprites around the camp; far trees (low Detail) are tinted darker.</summary>
+        /// <summary>Small swamp trees with hanging vines along the back wall only; far trees (low Detail)
+        /// are smaller and tinted darker.</summary>
         private static void BuildForest(Transform ground)
         {
             var forest = new GameObject("Forest");
             forest.transform.SetParent(ground, false);
             foreach (var t in ForestLayout.Generate(ForestSeed, ForestCount))
             {
-                var go = new GameObject("CaveTree" + t.Variant);
+                var go = new GameObject("SwampTree" + t.Variant);
                 go.transform.SetParent(forest.transform, false);
                 go.transform.position = new Vector3(t.X, t.Y, 0f);
+                go.transform.localScale = new Vector3(t.Scale, t.Scale, 1f);
                 var renderer = go.AddComponent<SpriteRenderer>();
-                renderer.sprite = LoadFeet("CaveTree" + t.Variant);
+                renderer.sprite = LoadFeet(t.Variant == 0 ? "SwampTree" : "SwampTree" + (t.Variant + 1));
+                renderer.flipX = t.Mirror;
                 renderer.sortingOrder = PropOrder;
                 renderer.spriteSortPoint = SpriteSortPoint.Pivot;
                 renderer.color = Color.Lerp(ForestDark, Color.white, t.Detail);

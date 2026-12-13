@@ -1,0 +1,32 @@
+{
+ "issue": 63,
+ "assets": [
+  {
+   "name": "SwampTree",
+   "path": "Assets/Art/Props/SwampTree.aseprite",
+   "generator": "art-src/generators/SwampTree.py",
+   "width": 48,
+   "height": 64,
+   "tags": [],
+   "notes": "World style rules with the cave-forest palette from the brief (7 colours plus the outline). A twisted rust trunk with bark furrows stands on arched roots above the ground, centred on the bottom row for the bottom pivot. Its boughs droop into a dark teal crown: moss on the lit upper-left, night underneath. Long moss vines hang from the crown. The trunk and crown have a thick 2 px bark outline; the thin vines get a 1 px outline so the gaps between them stay open, and the silhouette still reads when tinted dark. Unchanged in round 2. Unchanged in round 3. Unchanged in round 4."
+  },
+  {
+   "name": "SwampTree2",
+   "path": "Assets/Art/Props/SwampTree2.aseprite",
+   "generator": "art-src/generators/SwampTree2.py",
+   "width": 48,
+   "height": 64,
+   "tags": [],
+   "notes": "Round 4, redrawn from scratch as the owner asked (world style rules, cave-forest palette shared with SwampTree/SwampTree3, 2 px bark outline, 48x64 still, base on the bottom row). A big angular rock outcrop fills the lower left, lit from the top-left in three planes (pale-stone top with a moss cap, dithered front face with cracks, dithered night shadow side), with a small mossy stone on the right. Beside it a swamp tree curves up and leans back over the rock, one root crawling over the rock's top, under a lopsided drooping crown with moss vines."
+  },
+  {
+   "name": "SwampTree3",
+   "path": "Assets/Art/Props/SwampTree3.aseprite",
+   "generator": "art-src/generators/SwampTree3.py",
+   "width": 48,
+   "height": 64,
+   "tags": [],
+   "notes": "Round 2, new variant as the owner asked; world style rules with the same cave-forest palette and outline as SwampTree, 48x64 still, trunk base centred on the bottom row. A tall, narrow swamp cypress: flared buttress base with thin cypress knees beside it, a straight trunk with a knot hole and a broken dead branch, and three stacked drooping tiers with short moss beards. Its tall, layered silhouette is the narrow counterpart to the wide SwampTree2. Unchanged in round 3. Unchanged in round 4."
+  }
+ ]
+}
