@@ -697,6 +697,38 @@ def check_style() -> int:
     for name in LEGACY_COLORS:
         if name not in palette:
             errors.append(f"palette lost the legacy color {name!r}")
+
+    # Depth tiers (.agent/guides/layering.md): back to front, tints in 0..1, scales never above 1.
+    depth = style.get("depth")
+    if depth is not None:
+        tiers = depth.get("tiers") if isinstance(depth, dict) else None
+        if not (isinstance(tiers, list) and tiers):
+            errors.append("'depth.tiers' must be a non-empty list")
+            tiers = []
+        if isinstance(depth, dict) and depth.get("toward") not in palette:
+            errors.append(f"'depth.toward' is not a palette color: {depth.get('toward')!r}")
+        last_order = None
+        for t in tiers:
+            name = t.get("name", "?") if isinstance(t, dict) else "?"
+            tint = t.get("tint") if isinstance(t, dict) else None
+            scale = t.get("scale") if isinstance(t, dict) else None
+            order = t.get("sorting_order") if isinstance(t, dict) else None
+            if not (isinstance(tint, list) and len(tint) == 3 and all(isinstance(v, (int, float)) and 0 <= v <= 1 for v in tint)):
+                errors.append(f"depth tier {name!r}: 'tint' must be 3 numbers in 0..1")
+            if not (isinstance(scale, list) and len(scale) == 2 and all(isinstance(v, (int, float)) and 0 < v <= 1 for v in scale)
+                    and scale[0] <= scale[1]):
+                errors.append(f"depth tier {name!r}: 'scale' must be [min, max] in 0..1 (never upscale)")
+            if not isinstance(order, int):
+                errors.append(f"depth tier {name!r}: 'sorting_order' must be an integer")
+            elif last_order is not None and order <= last_order:
+                errors.append(f"depth tier {name!r}: tiers must go back to front (sorting_order increasing)")
+            else:
+                last_order = order
+    limits = style.get("effect_limits")
+    if limits is not None:
+        hdr = limits.get("max_hue_hdr") if isinstance(limits, dict) else None
+        if not (isinstance(hdr, (int, float)) and 1 <= hdr <= 2):
+            errors.append(f"'effect_limits.max_hue_hdr' must be a number in 1..2, got {hdr!r}")
     print("# Style check\n")
     for e in errors:
         print(f"- ERROR: {e}")

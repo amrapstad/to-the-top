@@ -56,3 +56,15 @@ Art is drawn at 32 px per unit.
 ## Checking
 
 After editing `art-src/style.json`, run `python3 scripts/pixelart.py style` to verify it.
+## Depth and grounding
+
+Art is drawn once, at the size it is shown on the floor tier, where the game shows it at scale 1.
+The tiers behind the floor (deep, far, middle) show the same art smaller and tinted toward `navy`
+(`depth` in `style.json`, `.agent/guides/layering.md`). So:
+
+- Draw at the shown size. If it must look bigger or smaller up front, that's a new asset size,
+  not a scale.
+- Draw the base into the art: roots, a rock, moss or a bit of ground, with the feet on the bottom
+  row. Nothing should end in a straight cut that floats.
+- Effect sprites (`Assets/Art/Effects`) stay small and soft. The particle system sizes, tints
+  and mirrors them. It never rotates them (`.agent/guides/particles.md`).

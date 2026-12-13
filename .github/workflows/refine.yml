@@ -87,6 +87,9 @@ jobs:
             The owner's latest comments override earlier text and earlier specs.
 
             Look at the relevant code so the spec fits what exists.
+            If anything visible is placed or changed (art, scene objects, lights, particles), read
+            .agent/guides/layering.md and .agent/guides/particles.md and follow them: their layer
+            slots, depth tints, sizes and budgets beat new numbers of your own.
 
             Read epic-context.md next: it says whether this is a new idea, a PART of a bigger idea
             (epic) that was split, or an epic that is already split, and what that means for this spec.
@@ -121,7 +124,10 @@ jobs:
             (ParticleSystem, LineRenderer, shapes, colors, camera background), Your art (a file in
             Assets/Art or attached; give the path), Generate (drawn in the art stage, see below), Needs art
             (a tinted square or circle placeholder now; name the .aseprite file and tags to add later).
-            "How" says colors, sizes in units and which animations, in a few words.
+            "How" says colors, sizes in units and which animations, in a few words, plus where it sits:
+            its SortingOrders slot (e.g. Props, MiddleTrees, DeepSmoke), lit or unlit, the tier tint for
+            objects behind the floor, and for effects the AtmosphereKit preset or budget row it follows
+            (from the two guides). Floor-tier art is shown at scale 1: a different size is new art.
             **Art to generate:** only when there are Generate rows. Put the line <!-- generate-art -->
             first, then one brief per asset: `Assets/Art/<Category>/<Name>.aseprite` (check with Glob that
             it doesn't exist yet), size in px (32 px = 1 unit; small enemies and pickups 32x32 to 32x48,
@@ -130,7 +136,9 @@ jobs:
             (shape, colors from art-src/style.json, mood). Leave this section out otherwise, and never
             write the generate-art marker anywhere else.
             **Art (attached):** only when files are attached, as described above.
-            **Technical approach:** 3-8 bullets: systems/classes touched, data, Unity Gaming Services if any
+            **Technical approach:** 3-8 bullets: systems/classes touched, data, Unity Gaming Services if any.
+            Name the SortingOrders constants and AtmosphereKit presets it uses; a new slot or preset is
+            a bullet of its own (a constant in SortingOrders.cs plus a row in the guide).
             **Manual Unity work:** steps a human must do in the Editor (or "none"). New scenes, and
             prefabs/animations/effects built from an .aseprite file in Assets/Art (attached or generated)
             or from placeholders, are made by builder scripts, so they are not manual. A builder change to a scene
@@ -218,7 +226,7 @@ jobs:
             **Art to generate:** exactly as for an idea, only when there are Generate rows. A brief may
             name an existing file under Assets/Art to redraw: say so, it replaces that file.
             **Technical approach:** 2-6 bullets. Change what's there; no rewrites or refactors the
-            change doesn't need.
+            change doesn't need. Use the guides' SortingOrders slots and AtmosphereKit presets, as for an idea.
             **Manual Unity work:** steps in the Editor, or "none".
             **Size:** S / M / L. A change of Size L gets a split, exactly as for an idea.
             **Open questions:** only what truly blocks; suggest a default answer for each (e.g. an exact
