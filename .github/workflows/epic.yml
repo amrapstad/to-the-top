@@ -14,11 +14,10 @@ on:
   pull_request:
     types: [closed]
 
-concurrency:
-  # One epic change at a time per repo: unblocking reads several issues.
-  group: epic
-  cancel-in-progress: false
-
+# One epic change at a time per repo (unblocking reads several issues), set per job, not here.
+# GitHub keeps one waiting run per group and cancels the older one. At workflow level, every
+# comment in the repo queued a run, even one whose jobs all skip, and that cancelled a waiting
+# "issue closed" run (#53 kept `in-review`). Skipped jobs never join a job-level group.
 jobs:
   split:
     if: >-
@@ -27,6 +26,9 @@ jobs:
       github.event.comment.user.login == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: epic
+      cancel-in-progress: false
     permissions:
       contents: read
       issues: write
@@ -46,6 +48,9 @@ jobs:
     if: github.event_name == 'issues'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: epic
+      cancel-in-progress: false
     permissions:
       contents: read
       issues: write
@@ -68,6 +73,9 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: epic
+      cancel-in-progress: false
     permissions:
       contents: read
       issues: write
