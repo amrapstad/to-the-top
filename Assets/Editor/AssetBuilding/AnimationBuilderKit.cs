@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Game.Core;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEditor.U2D.Aseprite;
@@ -330,7 +331,7 @@ namespace Game.EditorTools.AssetBuilding
         /// Gameplay components go on the root; scripts reach the Animator with GetComponentInChildren.
         /// </summary>
         public static Animator AddVisual(GameObject root, string asepritePath, RuntimeAnimatorController controller,
-            int sortingOrder = 0)
+            int sortingOrder = SortingOrders.Props)
         {
             var model = LoadModel(asepritePath);
             var visual = (GameObject)PrefabUtility.InstantiatePrefab(model, root.transform);
@@ -372,7 +373,7 @@ namespace Game.EditorTools.AssetBuilding
         /// A still image as a child named "Visual" with a SpriteRenderer (props, pickups that don't animate).
         /// Import the art with ImportStaticSprite(path, SpriteAlignment.BottomCenter) first.
         /// </summary>
-        public static SpriteRenderer AddStaticVisual(GameObject root, Sprite sprite, int sortingOrder = 0)
+        public static SpriteRenderer AddStaticVisual(GameObject root, Sprite sprite, int sortingOrder = SortingOrders.Props)
         {
             var visual = new GameObject("Visual");
             visual.transform.SetParent(root.transform, false);
@@ -394,7 +395,7 @@ namespace Game.EditorTools.AssetBuilding
         /// root's position like real art does. Replace it later by rebuilding with AddVisual/AddStaticVisual.
         /// </summary>
         public static SpriteRenderer AddPlaceholderVisual(GameObject root, PlaceholderShape shape, Color color,
-            Vector2 sizeInUnits, int sortingOrder = 0)
+            Vector2 sizeInUnits, int sortingOrder = SortingOrders.Props)
         {
             var renderer = AddStaticVisual(root, PlaceholderSprite(shape), sortingOrder);
             renderer.gameObject.name = "Visual";
@@ -501,7 +502,7 @@ namespace Game.EditorTools.AssetBuilding
 
                 var renderer = root.GetComponent<ParticleSystemRenderer>();
                 renderer.sharedMaterial = AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat");
-                renderer.sortingOrder = 10;
+                renderer.sortingOrder = SortingOrders.Bursts;
             });
         }
 

@@ -19,18 +19,19 @@ footer() {
   echo "---"
   echo "### Your turn"
   echo
-  if has '<!-- split-proposal -->'; then
+  if [[ "$labels" == *" epic "* ]]; then
+    # Already split: the updated spec still shows the split table, but there is nothing to /split.
+    echo "This epic is already split, so this updated spec needs no approval."
+    echo
+    echo "- **Nothing to do:** parts that haven't got their spec yet follow these Shared contracts; merged parts keep their code."
+    echo "- **Change it again:** comment what to change, then \`/refine\`."
+  elif has '<!-- split-proposal -->'; then
     echo "This is too big for one PR, so it's proposed as separate parts."
     echo
     echo "- **Create the parts:** comment \`/split\`. Parts without a dependency get their spec right away."
     echo "- **Change the parts or the Shared contracts:** comment what to change (\"merge 3 into 2\", \"call it HitPoints\"), then \`/refine\`."
     echo "- **Keep it as one issue:** comment \"don't split\", then \`/refine\`."
     echo "- **Drop it:** close the issue as *not planned*."
-  elif [[ "$labels" == *" epic "* ]]; then
-    echo "This epic is already split, so this updated spec needs no approval."
-    echo
-    echo "- **Nothing to do:** parts that haven't got their spec yet follow these Shared contracts; merged parts keep their code."
-    echo "- **Change it again:** comment what to change, then \`/refine\`."
   elif [[ "$labels" == *" bug "* ]]; then
     echo "- **Approve the fix:** add the label \`approved\`. Claude plans it (regression test plus fix) and the laptop builds it."
     echo "- **Wrong cause, or more to tell:** comment what you know (\"it only happens after signing out\"), then \`/refine\`."

@@ -1,0 +1,4 @@
+{"issue": 49, "assets": [{"name": "CampSky",
+  "path": "Assets/Art/Props/CampSky.aseprite", "generator": "art-src/generators/CampSky.py",
+  "width": 320, "height": 180, "tags": [],
+  "notes": "World style, background layer (opaque, no outline, 7 of the 10 allowed colors). The same banded dusk sky (deep-dusk to a peach horizon, small stars, soft clouds) with the tower removed, so it's open sky only. It's still 320 px wide and the clouds wrap, so it still tiles. Round 3: fixed a bug that hid the top-left light on the clouds. They now have a lit rim (the low clouds get a cream rim and a thin dusk-blue base, so they stop blending into the band behind them like hills), and I moved two stars off the cloud edges."}]}

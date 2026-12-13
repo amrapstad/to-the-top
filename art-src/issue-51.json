@@ -1,0 +1,101 @@
+{
+ "issue": 51,
+ "assets": [
+  {
+   "name": "CaveLayer1Void",
+   "path": "Assets/Art/Props/CaveLayer1Void.aseprite",
+   "generator": "art-src/generators/CaveLayer1Void.py",
+   "width": 640,
+   "height": 360,
+   "tags": [],
+   "notes": "Layer 1, the furthest: the opaque dark-blue void (dark-grey with a deep-dusk band low in the middle). It replaces the sky. World style, background layer, no outline; round 8 splits round 7's CaveBackdrop into four stacked 640x360 stills (painted together in cave_kit.py on a 320x180 grid, doubled), numbered back to front: 1 Void, 2 Fog, 3 BackPillars, 4 FrontPillars. The warm rust front-most layer was removed as asked. Stacked unshifted they give the round 7 picture minus that layer."
+  },
+  {
+   "name": "CaveLayer2Fog",
+   "path": "Assets/Art/Props/CaveLayer2Fog.aseprite",
+   "generator": "art-src/generators/CaveLayer2Fog.py",
+   "width": 640,
+   "height": 360,
+   "tags": [],
+   "notes": "Layer 2: the bright misty glow low in the centre (dusk with a dusk-blue core, wispy dithered edges). Everything else is transparent, so it can drift or scroll on its own. World style, background layer, no outline; round 8 splits round 7's CaveBackdrop into four stacked 640x360 stills (painted together in cave_kit.py on a 320x180 grid, doubled), numbered back to front: 1 Void, 2 Fog, 3 BackPillars, 4 FrontPillars. The warm rust front-most layer was removed as asked. Stacked unshifted they give the round 7 picture minus that layer."
+  },
+  {
+   "name": "CaveLayer3BackPillars",
+   "path": "Assets/Art/Props/CaveLayer3BackPillars.aseprite",
+   "generator": "art-src/generators/CaveLayer3BackPillars.py",
+   "width": 640,
+   "height": 360,
+   "tags": [],
+   "notes": "Layer 3: the far, hazy pillars, half-grown columns, ceiling fringe and teeth in flat navy with a few tiny teal/cyan glints. Their feet turn deep-dusk and dissolve into transparency over the fog. Colors no longer depend on the haze behind them, so the layer still reads when it scrolls at its own parallax speed. World style, background layer, no outline; round 8 splits round 7's CaveBackdrop into four stacked 640x360 stills (painted together in cave_kit.py on a 320x180 grid, doubled), numbered back to front: 1 Void, 2 Fog, 3 BackPillars, 4 FrontPillars. The warm rust front-most layer was removed as asked. Stacked unshifted they give the round 7 picture minus that layer."
+  },
+  {
+   "name": "CaveLayer4FrontPillars",
+   "path": "Assets/Art/Props/CaveLayer4FrontPillars.aseprite",
+   "generator": "art-src/generators/CaveLayer4FrontPillars.py",
+   "width": 640,
+   "height": 360,
+   "tags": [],
+   "notes": "Layer 4, the nearest that is left: four darker bark pillars, a ceiling and stepped ledges with a 1 px navy rim lit from the top-left. Their bottom thins into deep-dusk mist with an uneven, wispy dithered edge. World style, background layer, no outline; round 8 splits round 7's CaveBackdrop into four stacked 640x360 stills (painted together in cave_kit.py on a 320x180 grid, doubled), numbered back to front: 1 Void, 2 Fog, 3 BackPillars, 4 FrontPillars. The warm rust front-most layer was removed as asked. Stacked unshifted they give the round 7 picture minus that layer."
+  },
+  {
+   "name": "WallCrystal",
+   "path": "Assets/Art/Props/WallCrystal.aseprite",
+   "generator": "art-src/generators/WallCrystal.py",
+   "width": 32,
+   "height": 48,
+   "tags": [
+    {
+     "name": "idle",
+     "frames": 4,
+     "loops": true
+    }
+   ],
+   "notes": "Effects style for the crystals (no outline; electric-cyan, teal, violet, glow-white, night; teal was added to the effects palette in style.json for the shadow facets, echoing the teal growth in your reference) on a small world-style rock nub in the backdrop's warm rust/clay with a bark outline, so it sits on the wall instead of floating. Round 5, redrawn from scratch. Variant 1 is the classic cluster: a tall cyan spire, a second cyan shard, two violet shards behind and small cyan shards at the foot. Every shard is a two-facet prism: bright cyan front, teal shadow, a 1 px white ridge and a white rim on the upper left. idle: a thin white glint climbs the main shard, a 4-point sparkle flashes on its tip, then a smaller glint lights a second tip (4 frames per the brief; the halo pulse comes from GlowPulse)."
+  },
+  {
+   "name": "WallCrystal2",
+   "path": "Assets/Art/Props/WallCrystal2.aseprite",
+   "generator": "art-src/generators/WallCrystal2.py",
+   "width": 32,
+   "height": 48,
+   "tags": [
+    {
+     "name": "idle",
+     "frames": 4,
+     "loops": true
+    }
+   ],
+   "notes": "Same style, kit and idle as WallCrystal (crystal_kit.py), round 5, redrawn from scratch. Variant 2 is a low, wide violet fan: five violet shards spread from one root like an open hand, with two short cyan shards in front, on a wide rock nub."
+  },
+  {
+   "name": "WallCrystal3",
+   "path": "Assets/Art/Props/WallCrystal3.aseprite",
+   "generator": "art-src/generators/WallCrystal3.py",
+   "width": 32,
+   "height": 48,
+   "tags": [
+    {
+     "name": "idle",
+     "frames": 4,
+     "loops": true
+    }
+   ],
+   "notes": "Same style, kit and idle as WallCrystal, round 5, redrawn from scratch. Variant 3 is one massive cyan spire leaning right, wide enough to show its cyan and teal facets clearly, with small violet and cyan shards huddled at its foot."
+  },
+  {
+   "name": "WallCrystal4",
+   "path": "Assets/Art/Props/WallCrystal4.aseprite",
+   "generator": "art-src/generators/WallCrystal4.py",
+   "width": 32,
+   "height": 48,
+   "tags": [
+    {
+     "name": "idle",
+     "frames": 4,
+     "loops": true
+    }
+   ],
+   "notes": "Same style, kit and idle as WallCrystal, round 5, redrawn from scratch. Variant 4 grows sideways out of a wall: a rust rock ledge juts from the left edge (cut off, as part of the wall) and cyan and violet shards fan up and to the right. Flip it (SpriteRenderer.flipX) for a right-hand wall."
+  }
+ ]
+}

@@ -95,6 +95,8 @@ Assets/
 .agent/
   notes/               per-issue implementation notes written by the agents
   unity-guides/        Unity's official guidance the agents read (UGS, 2D physics, UI)
+  guides/              the game's own guidelines: layering.md (depth stack, tiers, grounding, sizes,
+                       lighting) and particles.md (effects: crisp pixels, colour, budgets, presets)
 .github/
   ISSUE_TEMPLATE/idea.yml   the "Idea" issue form (game features: label `product`)
   ISSUE_TEMPLATE/bug.yml    the "Bug report" form (labels `bug` + `product`: a fix spec, test first)
@@ -304,7 +306,7 @@ with a JSON block of **subtasks**. Each subtask:
   works the expected values out from the spec, so the local model only has to turn them into
   NUnit code. Without them, the local model's most common failure was correct code with wrong
   expected values in its own tests;
-- lists up to 2 files from `.agent/unity-guides/` to read first (`guides`).
+- lists up to 3 files from `.agent/unity-guides/` and `.agent/guides/` to read first (`guides`).
 
 New scenes, and prefabs made from Aseprite art (yours or generated) or from placeholders, become
 **builder subtasks** (see below), following the spec's Visuals table. The plan's `art` list says
@@ -417,6 +419,12 @@ adds a **Root cause** section.
 - **`.agent/unity-guides/`**: Unity's official guidance, copied from Unity's agent plugin. The
   local model can't use plugins, so the planner names the guides each subtask needs and the
   orchestrator tells the model to read them first. See `.agent/unity-guides/README.md`.
+- **`.agent/guides/`**: the game's own layering and particle guidelines, so new art, scene objects
+  and effects line up with what's there. Specs name each element's sorting slot
+  (`Game.Core.SortingOrders`), tier and `AtmosphereKit` preset from them; plans pass them to
+  subtasks as `guides`; the art stage draws at the shown size with the base in the art. Depth tints
+  and effect colour limits are also in `art-src/style.json` (`depth`, `effect_limits`). When you
+  approve a new look, add its slot or preset to the guide so the next issue reuses it.
 
 ### Safety rails
 

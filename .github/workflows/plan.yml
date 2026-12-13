@@ -134,6 +134,15 @@ jobs:
               The plan never draws art itself.
             - Changing existing scenes, prefabs, controllers or art, and visual polish, stay under
               manual_steps.
+            - Layering and effects: read .agent/guides/layering.md and .agent/guides/particles.md when a
+              subtask places art, scene objects, lights or particles. Spell out in its instructions the
+              Game.Core.SortingOrders constant for every renderer and particle system (never a number),
+              lit or unlit, the tier tint and scale, pivot at the feet (SpriteAlignment.BottomCenter),
+              ground shadow and ShadowCaster2D for floor-tier objects, and the AtmosphereKit preset
+              (SmokeBand, Wisps, AddGroundShadow, RandomFlip) or exact budget values for each effect.
+              Add the guide(s) to that subtask's "guides". A missing slot or preset is its own step:
+              a constant in Assets/Scripts/Core/SortingOrders.cs (plus SortingOrdersTests) or a preset
+              in AtmosphereKit, and a row in the guide.
             - Attached art: art-info.md lists the .aseprite files attached to the issue (URL, file
               name, size, tags). For each one the spec's Art section places, add an entry to the
               top-level "art" list: {"url": the URL from art-info.md, "file": the file name, "path":
@@ -151,8 +160,9 @@ jobs:
               change one, because its usual failure is right code with wrong expected values.
               Cover each acceptance criterion plus edge cases (boundaries such as "exactly at the
               limit", empty/null/negative input, caps). 3-12 cases. [] for builder and wiring subtasks.
-            - "guides" lists the files from .agent/unity-guides/ (see its README.md) the implementer
-              must read first for that subtask: at most 2, only ones that apply, [] for plain logic.
+            - "guides" lists the files the implementer must read first for that subtask: from
+              .agent/unity-guides/ (see its README.md) and the game's own .agent/guides/layering.md and
+              .agent/guides/particles.md. At most 3, only ones that apply, [] for plain logic.
             - BUG FIXES (the issue has the label `bug`; its spec is a "Fix spec"): plan only the fix the
               spec describes, usually 1-2 subtasks. The FIRST subtask holds both the regression test and
               the fix in one subtask, because Unity runs every test after each subtask and a test that
@@ -168,6 +178,12 @@ jobs:
               soon as the behaviour changes. Its "tests" list gives each updated test with its new
               expected value, plus the new cases. Tell the implementer to change the existing code in
               place rather than rewrite it, and to leave unrelated code and tests alone.
+            - A builder change to a scene that already exists in Assets/Scenes/ only shows up after a
+              rebuild, because BuildSceneIfMissing skips existing scenes. Put in manual_steps: "In Unity,
+              Tools > Rebuild Scene > <entry> (hand edits to that scene are lost; a copy goes to
+              SceneBackups/)". Never tell the owner to delete the scene by hand. A NEW scene builder
+              also adds itself to Assets/Editor/SceneBuilders/RebuildSceneMenu.cs (one entry in All and
+              one MenuItem) in the same subtask; the Unity check on the PR rebuilds every entry.
             - Never plan changes under .github/ (workflows, issue forms): the laptop's token may not
               push them, so the whole branch would be refused. If the spec needs a workflow or prompt
               change, leave it out of the subtasks and name it in manual_steps as a follow-up

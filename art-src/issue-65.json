@@ -1,0 +1,23 @@
+{
+ "issue": 65,
+ "assets": [
+  {
+   "name": "SwampTreeTall",
+   "path": "Assets/Art/Props/SwampTreeTall.aseprite",
+   "generator": "art-src/generators/SwampTreeTall.py",
+   "width": 48,
+   "height": 80,
+   "tags": [],
+   "notes": "World style with the same cave-forest colours, shading and 2 px bark outline as the approved SwampTree, SwampTree2 and SwampTree3 (rust/clay wood, teal/moss/night crown, stone rock). A tall, thin swamp tree with a slender S-bent trunk, two short drooping boughs halfway up, a narrow crown on top and hanging moss vines. Its gnarled, arching roots grip a small mossy rock, and the feet sit on the bottom row for the bottom-centre pivot."
+  },
+  {
+   "name": "SwampTreeShort",
+   "path": "Assets/Art/Props/SwampTreeShort.aseprite",
+   "generator": "art-src/generators/SwampTreeShort.py",
+   "width": 40,
+   "height": 48,
+   "tags": [],
+   "notes": "World style with the same cave-forest colours, shading and 2 px bark outline as the approved swamp trees. A short, stout swamp tree with a thick squat trunk (knot hole) and a broad, low, drooping crown that is wider than it is tall, with short moss beards. Heavy gnarled roots spread over a low rock on the left, and the feet sit on the bottom row for the bottom-centre pivot."
+  }
+ ]
+}

@@ -1,15 +1,17 @@
 import pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts"))
 from pixelart import Sprite
+import math
 
-# Storage (round 3, redrawn from scratch). World style: 8 colors plus the bark outline, light from
+# Storage (round 3, redrawn from scratch; issue 53 adds the looping 4-frame idle: the rope coil on the
+# post swings in the wind and the scale pans follow by a pixel, everything else stays still). World style: 8 colors plus the bark outline, light from
 # the top-left. A stack of braced sand crates with a sage tarp tied over the top, a heap of tied
 # cream sacks, two clay barrels with stone hoops, and a post whose crossarm holds a hanging balance
 # scale, with a coil of rope on the post. Every object is drawn on its own layer and outlined in bark
 # so the pile stays readable. Brief colors: sand, clay, bark.
 W, H = 80, 56
 s = Sprite(W, H)
-c = s.canvas()
+c = None
 OUT = "bark"
 CREAM, SAND, CLAY, RUST = "cream", "sand", "clay", "rust"
 CANVAS, CANVAS_D, IRON, IRON_D = "sage", "moss", "stone", "dusk"
@@ -85,75 +87,86 @@ def sack(cx, base, w, h, lean=0):
     put(L)
 
 
-# ---------------------------------------------------------------- post, crossarm (behind everything)
-L = s.canvas()
-for y in range(4, G + 1):
-    L.set(72, y, SAND).set(73, y, CLAY).set(74, y, RUST)
-L.set(73, 3, CLAY)
-L.rect(40, 6, 36, 2, CLAY)
-L.line(40, 6, 75, 6, SAND)
-L.line(68, 8, 71, 12, CLAY)                                  # brace
-put(L)
+ROPE_SWAY = [0, -1, -2, -1]   # bottom of the rope coil, px (0 at the peg)
+PAN_SWAY = [0, 0, -1, 0]      # the scale pans lag behind with a smaller swing
 
-# ---------------------------------------------------------------- balance scale on the crossarm
-L = s.canvas()
-L.line(52, 8, 52, 12, IRON_D)
-L.rect(44, 13, 17, 1, IRON)
-L.rect(44, 14, 17, 1, IRON_D)
-L.set(51, 12, IRON).set(53, 12, IRON).set(52, 11, IRON)
-for px, drop in ((46, 24), (58, 21)):
-    L.line(px - 2, 15, px - 3, drop - 1, IRON_D)
-    L.line(px + 2, 15, px + 3, drop - 1, IRON_D)
-    L.line(px - 4, drop, px + 4, drop, IRON)
-    L.line(px - 3, drop + 1, px + 3, drop + 1, IRON_D)
-    L.line(px - 4, drop, px - 2, drop, CREAM)
-L.rect(45, 22, 3, 2, RUST)                                   # weight on the heavy pan
-L.set(45, 22, CLAY)
-L.rect(57, 19, 3, 2, SAND)                                   # grain on the light pan
-put(L)
 
-# ---------------------------------------------------------------- crate stack with tarp
-crate(2, 40, 16, 16)
-crate(17, 40, 15, 16)
-crate(7, 25, 16, 16)
-crate(22, 30, 11, 11)
-L = s.canvas()
-tarp = [(5, 30), (8, 24), (14, 20), (21, 20), (28, 25), (34, 29), (35, 35), (32, 33), (29, 36), (25, 33),
-        (20, 35), (15, 32), (10, 35), (6, 33)]
-L.polygon(tarp, CANVAS)
-for x in range(3, 37):
-    for y in range(18, 38):
-        if L.get(x, y) == L.palette(CANVAS):
-            u = (x - 19) / 16 + (y - 27) / 9
-            L.set(x, y, ramp([CREAM, CANVAS, CANVAS, CANVAS_D], (u + 1.3) / 2.6, x, y))
-for x0, y0, x1, y1 in ((15, 22, 14, 31), (25, 24, 24, 32)):
-    L.line(x0, y0, x1, y1, CANVAS_D)                          # folds
-    L.line(x0 - 1, y0, x1 - 1, y1 - 1, CREAM)
-put(L)
-L = s.canvas()                                                  # tie-down ropes over the crates
-for x0, y0, x1 in ((7, 33, 3), (33, 34, 36)):
-    L.line(x0, y0, x1, 41, SAND)
-L.line(8, 28, 30, 30, SAND)
-c.paste(L)
+def frame(t):
+    global c
+    c = s.canvas()
+    # ---------------------------------------------------------------- post, crossarm (behind everything)
+    L = s.canvas()
+    for y in range(4, G + 1):
+        L.set(72, y, SAND).set(73, y, CLAY).set(74, y, RUST)
+    L.set(73, 3, CLAY)
+    L.rect(40, 6, 36, 2, CLAY)
+    L.line(40, 6, 75, 6, SAND)
+    L.line(68, 8, 71, 12, CLAY)                                  # brace
+    put(L)
 
-# ---------------------------------------------------------------- barrels and the rope coil
-barrel(44, 36, 12, 20)
-barrel(55, 41, 12, 15)
-L = s.canvas()
-for x in range(66, 80):
-    for y in range(16, 36):
-        for k, (ox, oy) in enumerate(((0, 0), (1.5, 1))):     # two loops of rope, slightly offset
-            d = (((x - 72.5 - ox) / 4.5) ** 2 + ((y - 25 - oy) / 8) ** 2) ** 0.5
-            if 0.68 <= d <= 1.0:
-                twist = (x - y + k) % 3
-                L.set(x, y, CLAY if twist == 0 else (CREAM if x < 72 else SAND))
-L.line(73, 17, 73, 15, RUST)                                   # peg
-put(L)
+    # ---------------------------------------------------------------- balance scale on the crossarm
+    L = s.canvas()
+    L.line(52, 8, 52, 12, IRON_D)
+    L.rect(44, 13, 17, 1, IRON)
+    L.rect(44, 14, 17, 1, IRON_D)
+    L.set(51, 12, IRON).set(53, 12, IRON).set(52, 11, IRON)
+    for px, drop in ((46 + PAN_SWAY[t], 24), (58 + PAN_SWAY[t], 21)):
+        L.line(px - 2, 15, px - 3, drop - 1, IRON_D)
+        L.line(px + 2, 15, px + 3, drop - 1, IRON_D)
+        L.line(px - 4, drop, px + 4, drop, IRON)
+        L.line(px - 3, drop + 1, px + 3, drop + 1, IRON_D)
+        L.line(px - 4, drop, px - 2, drop, CREAM)
+    L.rect(45 + PAN_SWAY[t], 22, 3, 2, RUST)                     # weight on the heavy pan
+    L.set(45 + PAN_SWAY[t], 22, CLAY)
+    L.rect(57 + PAN_SWAY[t], 19, 3, 2, SAND)                     # grain on the light pan
+    put(L)
 
-# ---------------------------------------------------------------- sacks in front
-sack(31, G, 12, 12)
-sack(41, G, 10, 9, lean=1)
-sack(35, G - 10, 9, 7, lean=-1)
+    # ---------------------------------------------------------------- crate stack with tarp
+    crate(2, 40, 16, 16)
+    crate(17, 40, 15, 16)
+    crate(7, 25, 16, 16)
+    crate(22, 30, 11, 11)
+    L = s.canvas()
+    tarp = [(5, 30), (8, 24), (14, 20), (21, 20), (28, 25), (34, 29), (35, 35), (32, 33), (29, 36), (25, 33),
+            (20, 35), (15, 32), (10, 35), (6, 33)]
+    L.polygon(tarp, CANVAS)
+    for x in range(3, 37):
+        for y in range(18, 38):
+            if L.get(x, y) == L.palette(CANVAS):
+                u = (x - 19) / 16 + (y - 27) / 9
+                L.set(x, y, ramp([CREAM, CANVAS, CANVAS, CANVAS_D], (u + 1.3) / 2.6, x, y))
+    for x0, y0, x1, y1 in ((15, 22, 14, 31), (25, 24, 24, 32)):
+        L.line(x0, y0, x1, y1, CANVAS_D)                          # folds
+        L.line(x0 - 1, y0, x1 - 1, y1 - 1, CREAM)
+    put(L)
+    L = s.canvas()                                                  # tie-down ropes over the crates
+    for x0, y0, x1 in ((7, 33, 3), (33, 34, 36)):
+        L.line(x0, y0, x1, 41, SAND)
+    L.line(8, 28, 30, 30, SAND)
+    c.paste(L)
 
-s.still(c)
+    # ---------------------------------------------------------------- barrels and the rope coil
+    barrel(44, 36, 12, 20)
+    barrel(55, 41, 12, 15)
+    L = s.canvas()
+    for x in range(62, 80):
+        for y in range(16, 36):
+            sx = x - ROPE_SWAY[t] * max(0, y - 17) / 18             # hangs from the peg: the bottom swings most
+            for k, (ox, oy) in enumerate(((0, 0), (1.5, 1))):     # two loops of rope, slightly offset
+                d = (((sx - 72.5 - ox) / 4.5) ** 2 + ((y - 25 - oy) / 8) ** 2) ** 0.5
+                if 0.68 <= d <= 1.0:
+                    ang = math.atan2((y - 25 - oy) / 8, (sx - 72.5 - ox) / 4.5) / (2 * math.pi)
+                    twist = int(ang * 30 + (d - 0.68) / 0.32 * 2.5 + 30 + k) % 3   # strands wind round the coil
+                    L.set(x, y, CLAY if twist == 0 else (CREAM if sx < 72 else SAND))
+    L.line(73, 17, 73, 15, RUST)                                   # peg
+    put(L)
+
+    # ---------------------------------------------------------------- sacks in front
+    sack(31, G, 12, 12)
+    sack(41, G, 10, 9, lean=1)
+    sack(35, G - 10, 9, 7, lean=-1)
+    return c
+
+
+s.animation("idle", [(frame(t), 220) for t in range(4)], loops=True)
 s.save("Assets/Art/Props/Storage.aseprite")
