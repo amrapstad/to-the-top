@@ -1,9 +1,11 @@
 namespace Game.Core
 {
     /// <summary>
-    /// One tree in the camp forest's back strip. X, Y are the feet position (higher Y = farther, drawn
-    /// behind); Variant 0..2 selects SwampTree, SwampTree2 or SwampTree3; Scale runs from 0.6 (far) to
-    /// 1.0 (near); Mirror flips the sprite; Detail is 0 (farthest) to 1 (nearest) and drives the tint.
+    /// One tree in the camp forest. X, Y are the feet position (higher Y = farther, drawn behind);
+    /// Variant 0..4 selects SwampTree, SwampTree2, SwampTree3, SwampTreeTall or SwampTreeShort;
+    /// Scale is a fraction of the art (never above 1: floor-tier art is shown at scale 1 and only
+    /// downscaling happens in the tinted tiers); Mirror flips the sprite; Tier, Order and the tint
+    /// give the tree its depth (.agent/guides/layering.md section 2).
     /// </summary>
     public readonly struct TreePlacement
     {
@@ -12,16 +14,25 @@ namespace Game.Core
         public int Variant { get; }
         public float Scale { get; }
         public bool Mirror { get; }
-        public float Detail { get; }
+        public TreeTier Tier { get; }
+        public int Order { get; }
+        public float TintR { get; }
+        public float TintG { get; }
+        public float TintB { get; }
 
-        public TreePlacement(float x, float y, int variant, float scale, bool mirror, float detail)
+        public TreePlacement(float x, float y, int variant, float scale, bool mirror, TreeTier tier,
+            int order, float tintR, float tintG, float tintB)
         {
             X = x;
             Y = y;
             Variant = variant;
             Scale = scale;
             Mirror = mirror;
-            Detail = detail;
+            Tier = tier;
+            Order = order;
+            TintR = tintR;
+            TintG = tintG;
+            TintB = tintB;
         }
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Game.Core;
 using Game.EditorTools.AssetBuilding;
 using Game.EditorTools.SceneBuilding;
@@ -88,8 +89,9 @@ namespace Game.EditorTools.SceneBuilders
         };
 
         private const int ForestSeed = 7;
-        private const int ForestCount = 28;
-        private static readonly Color ForestDark = new Color(0.18f, 0.22f, 0.3f);
+
+        // The five swamp tree designs, index = TreePlacement.Variant.
+        private static readonly string[] TreeSprites = { "SwampTree", "SwampTree2", "SwampTree3", "SwampTreeTall", "SwampTreeShort" };
 
         // Faint cold glows deep in the cave, between the pillars: (position, colour, pulse phase).
         private static readonly (Vector2 pos, bool teal, float phase)[] CaveGlows =
@@ -159,25 +161,39 @@ namespace Game.EditorTools.SceneBuilders
             BuildUi(loader);
         }
 
-        /// <summary>Small swamp trees with hanging vines along the back wall only; far trees (low Detail)
-        /// are smaller and tinted darker.</summary>
+        /// <summary>The cave forest in four depth tiers (Deep 24, Far 20, Middle 11, Near 4) from
+        /// ForestLayout: each tier's sorting order, tint and scale come from ForestTiers; only the near
+        /// trees stand on the floor and cast shadows.</summary>
         private static void BuildForest(Transform ground)
         {
             var forest = new GameObject("Forest");
             forest.transform.SetParent(ground, false);
-            foreach (var t in ForestLayout.Generate(ForestSeed, ForestCount))
+            var tierParents = new Dictionary<TreeTier, Transform>();
+            foreach (var tier in new[] { TreeTier.Deep, TreeTier.Far, TreeTier.Middle, TreeTier.Near })
             {
-                var go = new GameObject("SwampTree" + t.Variant);
-                go.transform.SetParent(forest.transform, false);
+                var parent = new GameObject(tier.ToString()).transform;
+                parent.SetParent(forest.transform, false);
+                tierParents[tier] = parent;
+            }
+            var soft = LoadFx("FxSoft");
+            foreach (var t in ForestLayout.Generate(ForestSeed))
+            {
+                var go = new GameObject(TreeSprites[t.Variant]);
+                go.transform.SetParent(tierParents[t.Tier], false);
                 go.transform.position = new Vector3(t.X, t.Y, 0f);
                 go.transform.localScale = new Vector3(t.Scale, t.Scale, 1f);
                 var renderer = go.AddComponent<SpriteRenderer>();
-                renderer.sprite = LoadFeet(t.Variant == 0 ? "SwampTree" : "SwampTree" + (t.Variant + 1));
+                renderer.sprite = LoadFeet(TreeSprites[t.Variant]);
                 renderer.flipX = t.Mirror;
-                renderer.sortingOrder = SortingOrders.Props;
+                renderer.sortingOrder = t.Order;
                 renderer.spriteSortPoint = SpriteSortPoint.Pivot;
-                renderer.color = Color.Lerp(ForestDark, Color.white, t.Detail);
-                AtmosphereKit.AddShadowCaster(go);
+                renderer.color = new Color(t.TintR, t.TintG, t.TintB);
+                if (t.Tier == TreeTier.Near)
+                    AtmosphereKit.AddShadowCaster(go);
+                if (t.Tier == TreeTier.Middle)
+                    AtmosphereKit.AddGroundShadow(renderer, soft, 1.5f * t.Scale, 0.35f);
+                else if (t.Tier == TreeTier.Near)
+                    AtmosphereKit.AddGroundShadow(renderer, soft, 1.5f * t.Scale, 0.6f);
             }
         }
 
@@ -239,7 +255,7 @@ namespace Game.EditorTools.SceneBuilders
         }
 
         /// <summary>Fire embers, spark bursts and smoke; dust in the light; low mist; spores near the
-        /// cave glows; water dripping from stalactites.</summary>
+        /// cave glows; water dripping from stalactites; forest smoke bands and magic wisps.</summary>
         private static void BuildEffects()
         {
             var fx = new GameObject("Effects").transform;
@@ -318,6 +334,16 @@ namespace Game.EditorTools.SceneBuilders
 
             foreach (var (tip, floorY) in Drips)
                 AddDrip(fx, pixel, tip, floorY);
+
+            // Forest atmosphere (presets only): lit smoke veils the deep and middle trees,
+            // unlit teal/violet/green wisps drift across the back and at both sides.
+            var smokeSprite = LoadFx("FxSmoke");
+            var softSprite = LoadFx("FxSoft");
+            AtmosphereKit.SmokeBand(fx, "DeepSmoke", -0.05f, SortingOrders.DeepSmoke, smokeSprite, new Color(0.5f, 0.55f, 0.85f), 0.22f);
+            AtmosphereKit.SmokeBand(fx, "MiddleSmoke", -1.1f, SortingOrders.MiddleSmoke, smokeSprite, new Color(0.55f, 0.6f, 0.85f), 0.2f);
+            AtmosphereKit.Wisps(fx, "BackWisps", new Vector2(0f, 0.2f), new Vector2(19f, 2.4f), 28, SortingOrders.BackWisps, softSprite);
+            AtmosphereKit.Wisps(fx, "SideWispsLeft", new Vector2(-8.7f, -1.6f), new Vector2(2.4f, 2.6f), 5, SortingOrders.SideWisps, softSprite, 5, 9);
+            AtmosphereKit.Wisps(fx, "SideWispsRight", new Vector2(8.7f, -1.6f), new Vector2(2.4f, 2.6f), 5, SortingOrders.SideWisps, softSprite, 5, 9);
         }
 
         /// <summary>A drop now and then from a stalactite tip, with a tiny splash where it lands.</summary>
