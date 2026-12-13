@@ -324,8 +324,14 @@ def context(number: int) -> str:
 
 
 def merged(number: int, pr: int) -> None:
-    if issue(number, "state")["state"] != "OPEN":
-        print(f"#{number} is already closed; the `closed` job handled it.")
+    closed_issue = issue(number, "state,labels")
+    if closed_issue["state"] != "OPEN":
+        # The `closed` job does the rest. Clearing status labels again is harmless and covers a
+        # `closed` run that GitHub cancelled before it started.
+        stale = [l["name"] for l in closed_issue.get("labels") or [] if l["name"] in STATUS_LABELS]
+        if stale:
+            edit_labels(number, remove=stale)
+        print(f"#{number} is already closed; the `closed` job handles the rest.")
         return
     comment(number, f"PR #{pr} for this issue was merged, but it didn't close the issue (its description "
                     "had no `Closes #N`), so it's closed now.")
