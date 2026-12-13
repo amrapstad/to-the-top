@@ -88,5 +88,22 @@
         "World palette only, small dithered or banded gradients allowed; always duller than effects."
       ]
     }
+  },
+  "depth": {
+    "about": "Depth tiers behind the floor (see .agent/guides/layering.md). Art is drawn once, at its floor-tier size and shown there at scale 1; the tiers behind show it smaller and multiplied by their tint (toward 'navy'). Draw the base into the art (roots, rock, moss) with the feet on the bottom row.",
+    "toward": "navy",
+    "tiers": [
+      {"name": "deep",   "sorting_order": -13, "tint": [0.28, 0.31, 0.52], "scale": [0.25, 0.6]},
+      {"name": "far",    "sorting_order": -11, "tint": [0.40, 0.43, 0.66], "scale": [0.38, 0.78]},
+      {"name": "middle", "sorting_order": -8,  "tint": [0.60, 0.62, 0.80], "scale": [0.58, 1.0]},
+      {"name": "floor",  "sorting_order": 1,   "tint": [1.0, 1.0, 1.0],    "scale": [1.0, 1.0]}
+    ]
+  },
+  "effect_limits": {
+    "about": "Particle colours in the game (see .agent/guides/particles.md). Bloom threshold is 0.85: keep hue-carrying effects at or below max_hue_hdr so the colour survives the bloom.",
+    "max_hue_hdr": 1.4,
+    "white_hot_fire_hdr_max": 4.0,
+    "fog_peak_alpha": [0.2, 0.25],
+    "rare_colour_share": 0.1
   }
 }

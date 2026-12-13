@@ -192,6 +192,114 @@ namespace Game.EditorTools.SceneBuilding
             size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, from, 1f, to));
         }
 
+        /// <summary>Half the particles are mirrored left-right. Use this for variety instead of rotation:
+        /// a rotated pixel sprite loses its crisp square pixels.</summary>
+        public static void RandomFlip(ParticleSystem ps)
+        {
+            var main = ps.main;
+            main.startRotation = 0f;
+            ps.GetComponent<ParticleSystemRenderer>().flip = new Vector3(0.5f, 0f, 0f);
+        }
+
+        // ------------------------------------------------------------------ presets
+        // Tested looks from the cave camp (#65). Reuse them instead of copying numbers; see
+        // .agent/guides/particles.md for the budgets behind them.
+
+        /// <summary>Highest HDR channel value for an effect that must keep its hue through the bloom
+        /// (threshold 0.85). Only white-hot fire (embers, sparks) goes above it.</summary>
+        public const float MaxHueHdr = 1.4f;
+
+        /// <summary>Smoke band density: puffs per second and most particles alive, per 24 units of width.</summary>
+        public const float SmokeBandRatePer24 = 3.6f;
+        public const int SmokeBandMaxPer24 = 54;
+
+        /// <summary>
+        /// A slow band of lit FxSmoke puffs that veils a depth tier: box width x 0.5 units centred at y,
+        /// 12-18 s lifetime, 1.0-1.9 units growing to 1.5x, drifting right, mirrored at random, never
+        /// rotated. Density scales with the width. Deep band: order DeepSmoke, tint (0.5, 0.55, 0.85),
+        /// peak 0.22; middle band: MiddleSmoke, (0.55, 0.6, 0.85), 0.2.
+        /// </summary>
+        public static ParticleSystem SmokeBand(Transform parent, string name, float y, int sortingOrder,
+                                               Sprite smoke, Color tint, float peakAlpha, float width = 24f)
+        {
+            var share = width / 24f;
+            var ps = NewParticles(parent, name, new Vector2(0f, y), smoke, lit: true, sortingOrder: sortingOrder,
+                                  maxParticles: Mathf.CeilToInt(SmokeBandMaxPer24 * share));
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(12f, 18f);
+            main.startSize = new ParticleSystem.MinMaxCurve(1.0f, 1.9f);
+            main.startColor = tint;
+            var emission = ps.emission;
+            emission.rateOverTime = SmokeBandRatePer24 * share;
+            Box(ps, new Vector2(width, 0.5f));
+            Velocity(ps, new Vector2(0.05f, -0.01f), new Vector2(0.15f, 0.02f));
+            Wander(ps, 0.06f, 0.2f);
+            Grow(ps, 1f, 1.5f);
+            FadeInOut(ps, 0.25f, 0.7f, Color.white, Color.white, peakAlpha);
+            RandomFlip(ps);
+            return ps;
+        }
+
+        /// <summary>The wisp colours, picked per particle: teal 60 %, violet 30 %, green 10 % (the rare one).</summary>
+        public static Gradient WispColours()
+        {
+            var g = new Gradient { mode = GradientMode.Fixed };
+            g.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(0.25f, 1.25f, 1.1f), 0.6f),
+                    new GradientColorKey(new Color(0.95f, 0.5f, 1.4f), 0.9f),
+                    new GradientColorKey(new Color(0.6f, 1.35f, 0.4f), 1f)
+                },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
+            return g;
+        }
+
+        /// <summary>
+        /// Magic wisps: unlit FxSoft motes (4-8 px across by default) that glow by themselves, drift
+        /// and wander, 5-9 s each, fading in and out, in the WispColours mix. About maxParticles are
+        /// alive at once. Back wisps: around (0, 0.2), box 19 x 2.4, 28, order BackWisps; side wisps:
+        /// around (+-8.7, -1.6), box 2.4 x 2.6, 5 each, 5-9 px, order SideWisps.
+        /// </summary>
+        public static ParticleSystem Wisps(Transform parent, string name, Vector2 centre, Vector2 box, int maxParticles,
+                                           int sortingOrder, Sprite soft, int minPixels = 4, int maxPixels = 8)
+        {
+            var ps = NewParticles(parent, name, centre, soft, lit: false, sortingOrder: sortingOrder,
+                                  maxParticles: maxParticles);
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(5f, 9f);
+            main.startSize = new ParticleSystem.MinMaxCurve(Pixel * minPixels, Pixel * maxPixels);
+            var colours = WispColours();
+            main.startColor = new ParticleSystem.MinMaxGradient(colours) { mode = ParticleSystemGradientMode.RandomColor };
+            var emission = ps.emission;
+            emission.rateOverTime = maxParticles / 7f; // average lifetime 7 s, so about maxParticles alive
+            Box(ps, box);
+            Velocity(ps, new Vector2(-0.12f, -0.04f), new Vector2(0.12f, 0.12f));
+            Wander(ps, 0.4f, 0.3f);
+            FadeInOut(ps, 0.2f, 0.7f, Color.white, Color.white);
+            return ps;
+        }
+
+        /// <summary>
+        /// A soft dark shadow under an object's feet (FxSoft, flattened), so it sits on its ground
+        /// instead of floating. Same sorting order as the object, a hair behind it (the 2D renderer
+        /// sorts along Y). Middle tier: alpha 0.35; floor tier: 0.6.
+        /// </summary>
+        public static SpriteRenderer AddGroundShadow(SpriteRenderer owner, Sprite soft, float widthUnits, float alpha)
+        {
+            var go = new GameObject("GroundShadow");
+            go.transform.SetParent(owner.transform.parent, false);
+            go.transform.position = owner.transform.position + new Vector3(0f, 0.001f, 0f);
+            var size = soft.bounds.size;
+            go.transform.localScale = new Vector3(widthUnits / size.x, widthUnits * 0.25f / size.y, 1f);
+            var renderer = go.AddComponent<SpriteRenderer>();
+            renderer.sprite = soft;
+            renderer.color = new Color(0.02f, 0.02f, 0.06f, alpha);
+            renderer.sortingOrder = owner.sortingOrder;
+            renderer.spriteSortPoint = SpriteSortPoint.Pivot;
+            return renderer;
+        }
+
         // ------------------------------------------------------------------ post-processing
 
         /// <summary>A global Volume with bloom, vignette and colour grading; the profile is an asset

@@ -67,10 +67,9 @@ namespace Game.EditorTools.SceneBuilders
         // Pixel-exact view: 640 x 360 px of art at 32 px per unit (x3 at 1920 x 1080); all art at scale 1.
         private const float ViewHalfHeight = 5.625f;
 
-        // Sorting: the cave backdrop (-8..-5) and its spores and drips (-4) behind everything; the
-        // floor at 0; props and sections at 1, drawn back to front by their feet (Renderer2D sorts
-        // along Y, so lower is in front); mist, smoke, dust and fire effects in front (3..6).
-        private const int PropOrder = 1;
+        // Sorting: every order comes from Game.Core.SortingOrders (the depth stack in
+        // .agent/guides/layering.md). Props and sections share SortingOrders.Props and are drawn back
+        // to front by their feet (Renderer2D sorts along Y, so lower is in front).
 
         private const string VolumePath = "Assets/Settings/BaseCampVolume.asset";
         private const string FxFolder = "Assets/Art/Effects/";
@@ -122,10 +121,10 @@ namespace Game.EditorTools.SceneBuilders
 
             // Cave (#51): four full-screen layers, back to front.
             var cave = new GameObject("Cave").transform;
-            AddBackdrop(cave, "CaveLayer1Void", -8);
-            AddBackdrop(cave, "CaveLayer2Fog", -7);
-            AddBackdrop(cave, "CaveLayer3BackPillars", -6);
-            AddBackdrop(cave, "CaveLayer4FrontPillars", -5);
+            AddBackdrop(cave, "CaveLayer1Void", SortingOrders.Void);
+            AddBackdrop(cave, "CaveLayer2Fog", SortingOrders.FogLayer);
+            AddBackdrop(cave, "CaveLayer3BackPillars", SortingOrders.BackPillars);
+            AddBackdrop(cave, "CaveLayer4FrontPillars", SortingOrders.FrontPillars);
 
             // Ground: a worn patch of the cave's own floor, fading into the backdrop at its edges.
             var ground = new GameObject("Ground").transform;
@@ -134,7 +133,7 @@ namespace Game.EditorTools.SceneBuilders
             floor.transform.position = new Vector3(0f, -ViewHalfHeight, 0f);
             var floorRenderer = floor.AddComponent<SpriteRenderer>();
             floorRenderer.sprite = LoadFeet("CampCaveFloor");
-            floorRenderer.sortingOrder = 0;
+            floorRenderer.sortingOrder = SortingOrders.Floor;
 
             var props = new GameObject("Props").transform;
             props.SetParent(ground, false);
@@ -175,7 +174,7 @@ namespace Game.EditorTools.SceneBuilders
                 var renderer = go.AddComponent<SpriteRenderer>();
                 renderer.sprite = LoadFeet(t.Variant == 0 ? "SwampTree" : "SwampTree" + (t.Variant + 1));
                 renderer.flipX = t.Mirror;
-                renderer.sortingOrder = PropOrder;
+                renderer.sortingOrder = SortingOrders.Props;
                 renderer.spriteSortPoint = SpriteSortPoint.Pivot;
                 renderer.color = Color.Lerp(ForestDark, Color.white, t.Detail);
                 AtmosphereKit.AddShadowCaster(go);
@@ -226,7 +225,7 @@ namespace Game.EditorTools.SceneBuilders
             renderer.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(
                 "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Unlit-Default.mat");
             renderer.color = new Color(colour.r, colour.g, colour.b, 0.3f);
-            renderer.sortingOrder = -4;
+            renderer.sortingOrder = SortingOrders.CaveGlows;
 
             var pulse = go.AddComponent<GlowPulseBehaviour>();
             var so = new SerializedObject(pulse);
@@ -247,7 +246,7 @@ namespace Game.EditorTools.SceneBuilders
             var pixel = LoadFx("FxPixel");
             var fireTop = new Vector2(CampLayout.FireX, CampLayout.FireY + 0.35f);
 
-            var embers = AtmosphereKit.NewParticles(fx, "Embers", fireTop, LoadFx("FxSoft"), lit: false, sortingOrder: 6, maxParticles: 60);
+            var embers = AtmosphereKit.NewParticles(fx, "Embers", fireTop, LoadFx("FxSoft"), lit: false, sortingOrder: SortingOrders.Sparks, maxParticles: 60);
             var em = embers.main;
             em.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.6f);
             em.startSize = new ParticleSystem.MinMaxCurve(AtmosphereKit.Pixel * 1f, AtmosphereKit.Pixel * 2f);
@@ -258,7 +257,7 @@ namespace Game.EditorTools.SceneBuilders
             AtmosphereKit.Wander(embers, 0.35f, 0.6f);
             AtmosphereKit.FadeInOut(embers, 0.08f, 0.6f, Color.white, new Color(1f, 0.35f, 0.2f));
 
-            var sparks = AtmosphereKit.NewParticles(fx, "Sparks", fireTop, pixel, lit: false, sortingOrder: 6, maxParticles: 40);
+            var sparks = AtmosphereKit.NewParticles(fx, "Sparks", fireTop, pixel, lit: false, sortingOrder: SortingOrders.Sparks, maxParticles: 40);
             var sm = sparks.main;
             sm.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 0.9f);
             sm.startSpeed = new ParticleSystem.MinMaxCurve(1.8f, 3.2f);
@@ -269,19 +268,19 @@ namespace Game.EditorTools.SceneBuilders
             AtmosphereKit.ConeUp(sparks, 30f, 0.1f);
             AtmosphereKit.FadeInOut(sparks, 0.02f, 0.5f, Color.white, new Color(1f, 0.5f, 0.2f));
 
-            var smoke = AtmosphereKit.NewParticles(fx, "Smoke", fireTop + new Vector2(0f, 0.3f), LoadFx("FxSmoke"), lit: true, sortingOrder: 4, maxParticles: 30);
+            var smoke = AtmosphereKit.NewParticles(fx, "Smoke", fireTop + new Vector2(0f, 0.3f), LoadFx("FxSmoke"), lit: true, sortingOrder: SortingOrders.FrontSmoke, maxParticles: 30);
             var km = smoke.main;
             km.startLifetime = new ParticleSystem.MinMaxCurve(4.5f, 6.5f);
             km.startSize = new ParticleSystem.MinMaxCurve(0.35f, 0.55f);
-            km.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             km.startColor = new Color(0.62f, 0.58f, 0.66f);
             var ke = smoke.emission; ke.rateOverTime = 2.5f;
             AtmosphereKit.Velocity(smoke, new Vector2(-0.08f, 0.35f), new Vector2(0.12f, 0.6f));
             AtmosphereKit.Wander(smoke, 0.25f, 0.3f);
             AtmosphereKit.Grow(smoke, 0.6f, 2.2f);
             AtmosphereKit.FadeInOut(smoke, 0.15f, 0.5f, Color.white, Color.white, 0.6f);
+            AtmosphereKit.RandomFlip(smoke); // mirrored, never rotated, so the pixels stay crisp
 
-            var dust = AtmosphereKit.NewParticles(fx, "Dust", new Vector2(0f, -3.2f), pixel, lit: true, sortingOrder: 4, maxParticles: 80);
+            var dust = AtmosphereKit.NewParticles(fx, "Dust", new Vector2(0f, -3.2f), pixel, lit: true, sortingOrder: SortingOrders.FrontSmoke, maxParticles: 80);
             var dm = dust.main;
             dm.startLifetime = new ParticleSystem.MinMaxCurve(8f, 13f);
             dm.startColor = new Color(0.95f, 0.9f, 0.8f);
@@ -291,7 +290,7 @@ namespace Game.EditorTools.SceneBuilders
             AtmosphereKit.Wander(dust, 0.12f, 0.2f);
             AtmosphereKit.FadeInOut(dust, 0.2f, 0.8f, Color.white, Color.white, 0.9f);
 
-            var mist = AtmosphereKit.NewParticles(fx, "Mist", new Vector2(0f, -4.6f), LoadFx("FxMist"), lit: true, sortingOrder: 3, maxParticles: 24);
+            var mist = AtmosphereKit.NewParticles(fx, "Mist", new Vector2(0f, -4.6f), LoadFx("FxMist"), lit: true, sortingOrder: SortingOrders.GroundMist, maxParticles: 24);
             var mm = mist.main;
             mm.startLifetime = new ParticleSystem.MinMaxCurve(14f, 20f);
             mm.startSize = new ParticleSystem.MinMaxCurve(3f, 5f);
@@ -303,7 +302,7 @@ namespace Game.EditorTools.SceneBuilders
 
             foreach (var (pos, teal, _) in CaveGlows)
             {
-                var spores = AtmosphereKit.NewParticles(fx, "Spores", pos, pixel, lit: false, sortingOrder: -4, maxParticles: 12);
+                var spores = AtmosphereKit.NewParticles(fx, "Spores", pos, pixel, lit: false, sortingOrder: SortingOrders.CaveGlows, maxParticles: 12);
                 var pm = spores.main;
                 pm.startLifetime = new ParticleSystem.MinMaxCurve(6f, 10f);
                 pm.startColor = (teal ? GlowTeal : GlowViolet) * 1.6f;
@@ -328,14 +327,14 @@ namespace Game.EditorTools.SceneBuilders
             var fallTime = Mathf.Sqrt(2f * (tip.y - floorY) / (9.81f * gravity));
             var water = new Color(0.7f, 0.85f, 1f) * 1.2f;
 
-            var drip = AtmosphereKit.NewParticles(parent, "Drip", tip, pixel, lit: false, sortingOrder: -4, maxParticles: 4);
+            var drip = AtmosphereKit.NewParticles(parent, "Drip", tip, pixel, lit: false, sortingOrder: SortingOrders.CaveGlows, maxParticles: 4);
             var main = drip.main;
             main.startLifetime = fallTime;
             main.gravityModifier = gravity;
             main.startColor = water;
             var emission = drip.emission; emission.rateOverTime = 0.22f;
 
-            var splash = AtmosphereKit.NewParticles(drip.transform, "Splash", tip, pixel, lit: false, sortingOrder: -4, maxParticles: 12);
+            var splash = AtmosphereKit.NewParticles(drip.transform, "Splash", tip, pixel, lit: false, sortingOrder: SortingOrders.CaveGlows, maxParticles: 12);
             var sm = splash.main;
             sm.loop = false;
             sm.prewarm = false;
@@ -387,7 +386,7 @@ namespace Game.EditorTools.SceneBuilders
             go.transform.position = new Vector3(x, y, 0f);
             var renderer = go.AddComponent<SpriteRenderer>();
             renderer.sprite = LoadFeet(artName);
-            renderer.sortingOrder = PropOrder;
+            renderer.sortingOrder = SortingOrders.Props;
             renderer.spriteSortPoint = SpriteSortPoint.Pivot;
             if (castShadow) AtmosphereKit.AddShadowCaster(go);
         }
@@ -406,7 +405,7 @@ namespace Game.EditorTools.SceneBuilders
             root.transform.position = new Vector3(x, y, 0f);
             // One sorting unit at the section's feet, so the outline stays right behind the building.
             var group = root.AddComponent<SortingGroup>();
-            group.sortingOrder = PropOrder;
+            group.sortingOrder = SortingOrders.Props;
 
             var box = root.AddComponent<BoxCollider2D>();
             box.size = sprite.bounds.size;
@@ -416,7 +415,7 @@ namespace Game.EditorTools.SceneBuilders
             visual.transform.SetParent(root.transform, false);
             var visualRenderer = visual.AddComponent<SpriteRenderer>();
             visualRenderer.sprite = sprite;
-            visualRenderer.sortingOrder = 1;
+            visualRenderer.sortingOrder = SortingOrders.GroupArt;
             AtmosphereKit.AddShadowCaster(visual);
             visual.AddComponent<Animator>().runtimeAnimatorController = controller;
 
@@ -436,7 +435,7 @@ namespace Game.EditorTools.SceneBuilders
                 var copyRenderer = copy.AddComponent<SpriteRenderer>();
                 copyRenderer.sprite = sprite;
                 copyRenderer.color = new Color(1f, 0.95f, 0.6f);
-                copyRenderer.sortingOrder = 0;
+                copyRenderer.sortingOrder = SortingOrders.GroupOutline;
                 copy.AddComponent<Animator>().runtimeAnimatorController = controller;
             }
             outline.SetActive(false);

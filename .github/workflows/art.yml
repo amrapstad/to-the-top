@@ -138,6 +138,11 @@ jobs:
             - art-src/style.json: the palette (use its color names), the shared rules, and `styles`
               (world and effects), each with its own palette and rules.
             - art-src/ART-DIRECTION.md: the art direction with do/don't examples.
+            - .agent/guides/layering.md (sections 2-4): where the asset will sit in the game. Draw it at
+              the size it is shown on the floor tier (the game shows floor-tier art at scale 1 and only
+              shrinks and tints it for the tiers behind, per style.json "depth"). Draw its base into the
+              art (roots, rock, moss or a bit of ground) with the feet on the bottom row, so it stands
+              on its layer instead of floating. Effect sprites: .agent/guides/particles.md.
             - issue.md: the issue with all comments. Use the LATEST comment containing
               "<!-- refined-spec -->": its Visuals table and its **Art to generate** section, one brief
               per asset (path, size, tags, look). Owner comments after the spec override it.

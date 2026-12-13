@@ -22,6 +22,7 @@ Players log in with username + password, have their own cloud save, and share on
   (draws one asset with `scripts/pixelart.py`). Only the art stage changes these.
 - `Assets/Scenes/`, `Assets/Prefabs/`, `Assets/Animation/`  owned by the human; new ones may come from a builder
 - `.agent/notes/`             implementation notes per issue (append, don't rewrite)
+- `.agent/guides/`            the game's own layering and particle guidelines (below)
 
 ## Rules
 - New logic goes in Core with an EditMode test. Keep MonoBehaviours under ~50 lines.
@@ -49,6 +50,11 @@ Players log in with username + password, have their own cloud save, and share on
   file name = class name, namespace = `Game.<Folder>`.
 - Use `UnityEngine.Random` only in Unity/; Core takes an injected `System.Random` or seed so tests are deterministic.
 - No new packages without saying so in the notes.
+
+## Layering and effects
+Read `.agent/guides/layering.md` before placing art or scene objects, and `.agent/guides/particles.md`
+before adding effects. Sorting orders come only from `Game.Core.SortingOrders`; floor-tier art is shown at
+scale 1 with its pivot at the feet; effects reuse the `AtmosphereKit` presets, never rotate pixel sprites.
 
 ## Unity guides
 `.agent/unity-guides/` holds Unity's official guidance (UGS login/cloud save/leaderboards, 2D physics, UI).
